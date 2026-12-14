@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open WebUI 0.11.3 and 0.11.4 compared: tracer (design mock)</title>
+<style>/* tracer report, v4. Inlined into every report, so the page is one self-contained file. */
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --sub: #f3f5f7;
+  --ink: #151a21;
+  --ink-2: #4b5562;
+  --ink-3: #6a7482;
+  --hair: #e3e7eb;
+  --line: #cdd3da;
+  --failed: #c4281c;
+  --review: #a86200;
+  --passed: #1d7f3c;
+  --untested: #737d8a;
+  --on-state: #ffffff;
+  --dye: #c8107a;
+  --hl: #ff8cc6;
+  --hl-ink: #151a21;
+  --wash: rgba(200, 16, 122, 0.13);
+  --pre: #858f9b;
+  --hatch: rgba(106, 116, 130, 0.55);
+  --sans: Lato, "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Ubuntu, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Noto Sans Mono", "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #13171d;
+    --sub: #1b2028;
+    --ink: #e7ebf0;
+    --ink-2: #a3adb9;
+    --ink-3: #8893a0;
+    --hair: #272e37;
+    --line: #3a434e;
+    --failed: #ff6a5c;
+    --review: #f0a43a;
+    --passed: #4fc46e;
+    --untested: #8a95a3;
+    --on-state: #13171d;
+    --dye: #f25bc0;
+    --hl: #f25bc0;
+    --hl-ink: #13171d;
+    --wash: rgba(242, 91, 192, 0.17);
+    --pre: #5d6774;
+    --hatch: rgba(136, 147, 160, 0.5);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 15.5px/1.5 var(--sans); }
+p, ul, ol, dl, h1, h2, h3, h4, figure, blockquote { margin: 0; }
+a { color: inherit; text-underline-offset: 0.15em; }
+code { font: 400 0.86em/1 var(--mono); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
+html:not(.js) .js-only { display: none !important; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 1rem; top: -3rem; padding: 0.4rem 0.7rem; background: var(--ink); color: var(--page); border-radius: 4px; z-index: 9; }
+.skip:focus { top: 0.6rem; }
+.wrap { max-width: 80rem; margin: 0 auto; padding-inline: clamp(1rem, 3vw, 2.5rem); }
+
+/* Planted values, wherever they turn up. Old or removed: solid dye. New: dye underline. */
+mark {
+  background: var(--hl); color: var(--hl-ink);
+  padding: 0.02em 0.14em; margin: 0 -0.07em; border-radius: 2px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  font-weight: 700;
+}
+mark.new { background: none; color: inherit; box-shadow: inset 0 -0.16em 0 var(--dye); border-radius: 0; }
+
+/* States: a shape and a word, and now a colour */
+.st { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.45rem; vertical-align: -0.07rem; flex: none; }
+.st.failed { color: var(--failed); }
+.st.review { color: var(--review); }
+.st.passed { color: var(--passed); }
+.st.untested, .st.offered { color: var(--untested); }
+[data-state="failed"] { --accent: var(--failed); }
+[data-state="review"] { --accent: var(--review); }
+[data-state="passed"] { --accent: var(--passed); }
+[data-state="untested"], [data-state="offered"] { --accent: var(--line); }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.4rem 0.75rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--page); color: var(--ink); text-decoration: none;
+  font: 700 0.84rem/1.2 var(--sans); cursor: pointer; white-space: nowrap;
+}
+.btn:hover { background: var(--sub); border-color: var(--ink-3); }
+
+/* The bar: what was tested, and what you can do with the result */
+.bar { background: var(--sub); border-bottom: 1px solid var(--hair); }
+.bar-in { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; min-height: 3.6rem; padding-block: 0.5rem; }
+.brand { font-size: 1.02rem; color: var(--ink-2); }
+.brand b { color: var(--ink); font-weight: 900; letter-spacing: -0.01em; }
+.target { flex: 1 1 22rem; font-size: 0.92rem; }
+.target b { font-weight: 700; margin-right: 0.5rem; }
+.target span { color: var(--ink-2); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.mock { padding-block: 0.5rem; font-size: 0.8rem; color: var(--ink-2); border-bottom: 1px dashed var(--line); }
+.mock b { color: var(--ink); }
+
+/* Verdict: the result, its cause, and the story in run time */
+.verdict { padding: 1.9rem 0 1.7rem; }
+.v-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; }
+.v-badge {
+  display: inline-flex; align-items: center; gap: 0.1rem;
+  padding: 0.45rem 0.8rem 0.45rem 0.7rem; border-radius: 6px;
+  font: 900 1.2rem/1 var(--sans); color: var(--on-state);
+}
+.v-badge .st { color: currentColor; width: 0.85em; height: 0.85em; }
+.v-badge.failed { background: var(--failed); }
+.v-badge.passed { background: var(--passed); }
+.verdict h1 { font: 800 clamp(1.5rem, 2.7vw, 2.25rem)/1.15 var(--sans); letter-spacing: -0.02em; text-wrap: balance; }
+.v-sub { margin-top: 0.7rem; max-width: 50rem; font-size: 1.02rem; color: var(--ink-2); }
+.story { list-style: none; padding: 0; margin-top: 1.5rem; display: flex; max-width: 66rem; }
+.story li { position: relative; flex: 1 1 0; padding: 0.95rem 1.5rem 0 0; border-top: 3px solid var(--line); }
+.story li:nth-child(2) { flex-grow: 1.7; }
+.story li::before {
+  content: ""; position: absolute; left: 0; top: -9px;
+  width: 15px; height: 15px; border-radius: 50%;
+  background: var(--page); border: 3px solid var(--ink-3);
+}
+.story li:first-child::before { background: var(--ink); border-color: var(--ink); }
+.story.leaks li:nth-child(-n+2) { border-top-color: var(--dye); }
+.story.leaks li + li::before { background: var(--dye); border-color: var(--dye); }
+.story li:last-child { border-top-color: transparent; }
+.story .clk { display: block; font: 700 0.82rem/1.3 var(--mono); color: var(--ink-2); }
+.story .sx { display: block; margin-top: 0.15rem; font-size: 1rem; }
+
+/* Results: one matrix of every way of removing a document, with each check's rounds to scale */
+.results { border-top: 1px solid var(--hair); padding-top: 1.2rem; }
+.r-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.5rem; }
+h2 { font: 800 1.25rem/1.25 var(--sans); letter-spacing: -0.01em; }
+.filters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.fc {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.38rem 0.72rem; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--page); color: var(--ink); cursor: pointer;
+  font: 600 0.82rem/1.2 var(--sans);
+}
+.fc .st { margin-right: 0.15rem; width: 0.72rem; height: 0.72rem; }
+.fc b { font-weight: 900; font-variant-numeric: tabular-nums; }
+.fc:hover { border-color: var(--ink-3); }
+.fc[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--page); }
+.fc[aria-pressed="true"] .st { color: currentColor; }
+
+.mx { width: 100%; margin-top: 0.8rem; border-collapse: separate; border-spacing: 0; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+.mx thead th {
+  position: sticky; top: 0; z-index: 2; background: var(--page);
+  padding: 0.5rem 0.9rem 0.5rem 0; border-bottom: 1px solid var(--ink);
+  font: 700 0.78rem/1.25 var(--sans); color: var(--ink-2); text-align: left; vertical-align: bottom;
+}
+.mx thead th.nm { padding-left: 0.9rem; }
+.mx td, .mx tbody th { padding: 0.62rem 0.9rem 0.62rem 0; border-bottom: 1px solid var(--hair); text-align: left; vertical-align: middle; font-weight: 400; }
+.mx .nm { width: 17.5rem; }
+.mx tbody .nm { padding-left: 0.9rem; box-shadow: inset 3px 0 0 var(--accent); }
+.mx .nm a { font-weight: 700; text-decoration: none; }
+.mx .nm a:hover { text-decoration: underline; }
+.mx .nm code { margin-left: 0.3rem; font-size: 0.76rem; color: var(--ink-3); white-space: nowrap; }
+.mx .rs { width: 8.6rem; white-space: nowrap; font-weight: 700; }
+.mx th:nth-child(3), .mx .ls { width: 11rem; }
+.mx .w { width: 5.6rem; text-align: center; }
+.mx thead th.w { text-align: center; }
+.mx .say { color: var(--ink-2); }
+.mx .na { color: var(--ink-3); font-size: 0.8rem; font-style: italic; }
+.no { color: var(--ink-3); }
+.hit {
+  display: inline-block; padding: 0.06rem 0.38rem; border-radius: 3px;
+  background: var(--hl); color: var(--hl-ink); font-weight: 700; font-size: 0.84rem; white-space: nowrap;
+}
+.mx tr.gh th {
+  padding: 1rem 0 0.4rem 0.9rem; border-bottom: 1px solid var(--hair);
+  font: 700 0.8rem/1.2 var(--sans); color: var(--ink-2);
+}
+.mx tbody:first-of-type tr.gh th { padding-top: 0.75rem; }
+.mx .sp { position: relative; padding: 0; min-width: 19rem; }
+.mx thead th.sp { padding: 0; }
+
+/* A track: rounds of questions on a time scale, aligned at the change */
+.track { position: absolute; inset: 0 1.1rem 0 0.8rem; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--hair); }
+.track .lim { position: absolute; top: 0; bottom: 0; left: 20%; width: 6.67%; background: repeating-linear-gradient(135deg, var(--hatch) 0 1.5px, transparent 1.5px 5px); }
+.track .chg { position: absolute; top: 0; bottom: 0; left: 20%; margin-left: -1px; border-left: 2px solid var(--ink); }
+.track .dl { position: absolute; top: 0.4rem; bottom: 0.4rem; left: 100%; border-left: 1.5px dashed var(--ink-3); }
+.track .wash { position: absolute; top: 50%; height: 16px; margin-top: -8px; background: var(--wash); border-radius: 8px; }
+.dot {
+  position: absolute; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+  padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+}
+.dot::before {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 11px; height: 11px;
+  border-radius: 50%; box-shadow: 0 0 0 2px var(--page);
+}
+.dot.pre::before { background: var(--pre); }
+.dot.seen::before { background: var(--dye); }
+.dot.clean::before { background: var(--page); border: 2px solid var(--ink-3); }
+.dot.mixed::before { background: var(--page); border: 3px solid var(--review); }
+.dot:hover::before, .dot:focus-visible::before, .dot.from::before { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink); }
+.dot:focus-visible { outline: 0; }
+.track.big { position: relative; inset: auto; height: 3.4rem; }
+.track.big .dot { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+.track.big .dot::before { width: 14px; height: 14px; }
+.track.big .wash { height: 20px; margin-top: -10px; border-radius: 10px; }
+
+.axis { position: relative; height: 2.6rem; margin: 0 1.1rem 0 0.8rem; font: 600 0.75rem/1 var(--sans); color: var(--ink-3); }
+.axis span { position: absolute; bottom: 0.35rem; transform: translateX(-50%); white-space: nowrap; }
+.axis .key { color: var(--ink); font-weight: 800; }
+.axis .start { transform: none; }
+.axis .end { transform: translateX(-100%); }
+.axis .limlab { bottom: auto; top: 0.3rem; transform: none; color: var(--ink-2); }
+.axis .limlab::before, .legend .hatch {
+  content: ""; display: inline-block; width: 1rem; height: 0.6rem; margin-right: 0.3rem; vertical-align: -0.05rem;
+  background: repeating-linear-gradient(135deg, var(--ink-3) 0 1.5px, transparent 1.5px 5px);
+}
+.big-strip .axis { height: 2.3rem; }
+.big-strip .axis span { bottom: auto; top: 0.25rem; }
+.big-strip .axis .limlab { top: 1.25rem; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin-top: 0.8rem; font-size: 0.8rem; color: var(--ink-2); }
+i.c { display: inline-block; width: 10px; height: 10px; margin-right: 0.35rem; border-radius: 50%; vertical-align: -1px; }
+i.c.pre { background: var(--pre); }
+i.c.seen { background: var(--dye); }
+i.c.clean { border: 2px solid var(--ink-3); }
+i.c.mixed { border: 2.5px solid var(--review); }
+i.c.new { background: var(--ink); width: 8px; height: 8px; margin-inline: 1px calc(0.35rem + 1px); }
+
+/* Compare: the same checks in two runs, side by side */
+[data-state="fixed"] { --accent: var(--passed); }
+[data-state="worse"] { --accent: var(--failed); }
+[data-state="same"] { --accent: var(--line); }
+.cmp thead th { position: static; }
+.cmp thead tr:first-child th { border-bottom-color: var(--hair); }
+.cmp th.run { color: var(--ink); font-size: 0.86rem; font-weight: 800; padding-bottom: 0.35rem; }
+.cmp th.run span { margin-left: 0.35rem; font-weight: 400; color: var(--ink-3); }
+.cmp .nm { width: 15rem; }
+.cmp .rs { width: 7.5rem; }
+.cmp .rs .sub { display: block; margin-top: 0.15rem; font-size: 0.8rem; font-weight: 400; color: var(--ink-2); white-space: normal; }
+.cmp .sp { min-width: 15rem; }
+.cmp td.sp + td.rs, .cmp td.say + td.rs, .cmp thead tr:last-child th:nth-child(3), .cmp th.run + th.run { border-left: 1px solid var(--hair); padding-left: 0.9rem; }
+.cmp .cg { width: 9rem; font-weight: 800; white-space: nowrap; }
+.cmp .eq { display: inline-block; width: 0.8rem; margin-right: 0.45rem; color: var(--ink-3); text-align: center; }
+span.dot { cursor: default; }
+
+/* Evidence */
+.evidence { margin-top: 2.6rem; border-top: 1px solid var(--hair); padding-top: 1.2rem; }
+.meta { margin-top: 0.25rem; font-size: 0.9rem; color: var(--ink-2); }
+.ev { margin-top: 1.1rem; border-top: 1px solid var(--hair); padding: 1.1rem 0 1.3rem; }
+.ev.open { border-left: 3px solid var(--accent); padding-left: 1.2rem; }
+.ev.fold { padding-left: 1.2rem; border-left: 3px solid transparent; }
+.ev.fold[open] { border-left-color: var(--accent); }
+.eh { display: grid; grid-template-columns: 8.5rem 1fr; column-gap: 1rem; align-items: baseline; }
+.ev.fold > summary { grid-template-columns: 8.5rem 1fr auto; cursor: pointer; list-style: none; }
+.ev.fold > summary::-webkit-details-marker { display: none; }
+.ev.fold > summary::after { content: "Show"; grid-column: 3; grid-row: 1; font-size: 0.82rem; font-weight: 700; color: var(--ink-2); text-decoration: underline; text-underline-offset: 0.2em; }
+.ev.fold[open] > summary::after { content: "Hide"; }
+.eb { font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+.en { font: 800 1.12rem/1.3 var(--sans); }
+.en code { margin-left: 0.3rem; font-size: 0.76rem; font-weight: 400; color: var(--ink-3); }
+.es { grid-column: 2; margin-top: 0.2rem; color: var(--ink-2); }
+.indent, .big-strip, .pair, dl.meaning, .issue, details.st-tab { margin-left: 9.5rem; }
+.big-strip { margin-top: 1.1rem; max-width: 62rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2rem; margin-top: 1.4rem; max-width: 62rem; }
+h4 { font: 700 0.88rem/1.3 var(--sans); margin-bottom: 0.55rem; }
+.file { font-size: 0.82rem; color: var(--ink-2); margin-bottom: 0.55rem; }
+.doc { border-left: 3px solid var(--hair); padding: 0.1rem 0 0.1rem 0.9rem; }
+.doc p + p { margin-top: 0.35rem; }
+.doc .dt { font-weight: 700; }
+.asks { list-style: none; padding: 0; }
+.asks li + li { margin-top: 0.8rem; }
+.asks .how { display: block; font-size: 0.8rem; color: var(--ink-2); }
+.asks .qq { display: block; font-weight: 700; }
+.asks .a { display: block; margin-top: 0.1rem; }
+.note { margin-top: 0.9rem; font-size: 0.86rem; color: var(--ink-2); }
+dl.meaning { display: grid; grid-template-columns: 12.5rem 1fr; gap: 0.8rem 1.5rem; margin-top: 1.5rem; padding-top: 1.1rem; border-top: 1px solid var(--hair); max-width: 62rem; }
+dl.meaning dt { font-weight: 700; }
+dl.meaning dd { margin: 0; max-width: 44rem; }
+.issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem 1rem; margin-top: 1.3rem; }
+.issue details summary, details.st-tab summary, details.md summary { cursor: pointer; font-weight: 700; font-size: 0.88rem; }
+.issue pre, details.md pre {
+  margin-top: 0.6rem; padding: 0.9rem 1rem; border-radius: 6px; background: var(--sub);
+  font: 400 0.78rem/1.5 var(--mono); white-space: pre-wrap; overflow-x: auto; max-width: 52rem;
+}
+.issue details { flex: 1 1 100%; }
+details.st-tab { margin-top: 1.2rem; }
+table.steps { width: 100%; max-width: 54rem; margin-top: 0.6rem; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.steps th { text-align: left; font-size: 0.76rem; font-weight: 700; color: var(--ink-2); padding: 0 0.9rem 0.4rem 0; border-bottom: 1px solid var(--ink); }
+.steps td { padding: 0.42rem 0.9rem 0.42rem 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.steps .t, .steps .rel { white-space: nowrap; }
+.steps .rel { color: var(--ink-2); }
+.steps tr.change td { font-weight: 700; border-bottom-color: var(--ink); }
+.steps tr.limit td { color: var(--ink-2); font-style: italic; }
+.steps tr:target td { background: var(--wash); }
+.none { color: var(--ink-3); }
+.flat-list { margin-top: 0.4rem; }
+.ev.flat { margin-top: 0; padding: 0.75rem 0 0.75rem 1.2rem; border-left: 3px solid transparent; }
+
+/* What it does not show, run details */
+.tail { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; margin-top: 2.6rem; padding-top: 1.2rem; border-top: 1px solid var(--hair); }
+.tail h2 { font-size: 1.05rem; }
+.limits { margin-top: 0.7rem; padding-left: 1.1rem; }
+.limits li + li { margin-top: 0.4rem; }
+dl.details { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.25rem; margin-top: 0.7rem; font-size: 0.9rem; }
+dl.details dt { color: var(--ink-2); }
+dl.details dd { margin: 0; }
+details.md { margin-top: 1.2rem; }
+footer { margin: 2.5rem 0 3rem; padding-top: 0.8rem; border-top: 1px solid var(--hair); font-size: 0.84rem; color: var(--ink-2); }
+
+/* One round, opened from its dot */
+.pop {
+  width: min(22.5rem, calc(100vw - 1.5rem)); padding: 0.85rem 1rem 0.8rem;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); font-size: 0.86rem;
+}
+.js .pop { inset: auto; margin: 0; }
+.pop .ph { margin-bottom: 0.25rem; color: var(--ink-2); }
+.pop .ph b { color: var(--ink); font-size: 1rem; margin-right: 0.25rem; }
+.pg { margin-top: 0.55rem; border-collapse: collapse; }
+.pg th { font-size: 0.76rem; font-weight: 600; color: var(--ink-2); text-align: left; padding: 0.15rem 0.9rem 0.15rem 0; }
+.pg thead th { text-align: center; padding-right: 0; }
+.pg td { width: 1.9rem; text-align: center; padding: 0.15rem 0; }
+.pg i.c { margin: 0; }
+.pk { margin-top: 0.4rem; font-size: 0.75rem; color: var(--ink-2); }
+.pk i.c { margin-left: 0.5rem; }
+.pk i.c:first-child { margin-left: 0; }
+.pq { margin-top: 0.6rem; padding-left: 0.7rem; border-left: 3px solid var(--hair); }
+.pl { margin-top: 0.55rem; font-size: 0.8rem; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 10;
+  padding: 0.5rem 0.9rem; border-radius: 6px; background: var(--ink); color: var(--page);
+  font-size: 0.86rem; visibility: hidden;
+}
+.toast.on { visibility: visible; }
+
+@media (max-width: 760px) {
+  body { font-size: 15px; }
+  .story { flex-direction: column; }
+  .story li { padding: 0 0 1rem 1.4rem; border-top: 0; border-left: 3px solid var(--line); }
+  .story li::before { left: -9px; top: 0; }
+  .story.leaks li:nth-child(-n+2) { border-left-color: var(--dye); }
+  .story li:last-child { border-left-color: transparent; padding-bottom: 0; }
+  .mx thead { display: none; }
+  .mx, .mx tbody, .mx tr, .mx td, .mx tbody th { display: block; width: auto; }
+  .mx tr.row { display: grid; grid-template-columns: auto auto auto 1fr; column-gap: 1.1rem; padding: 0.7rem 0 0.7rem 0.9rem; box-shadow: inset 3px 0 0 var(--accent); border-bottom: 1px solid var(--hair); }
+  .mx tr.row > * { border: 0; padding: 0.1rem 0; box-shadow: none; }
+  .mx tbody .nm, .mx .rs { grid-column: 1 / -1; }
+  .mx tbody .nm { padding-left: 0; box-shadow: none; }
+  .mx .ls, .mx .say { grid-column: 1 / -1; }
+  .mx .w { width: auto; text-align: left; font-size: 0.85rem; white-space: nowrap; }
+  .mx .w::before { color: var(--ink-2); margin-right: 0.3rem; }
+  .mx .w:nth-child(4)::before { content: "Answer"; }
+  .mx .w:nth-child(5)::before { content: "Sources"; }
+  .mx .w:nth-child(6)::before { content: "Model input"; }
+  .mx .sp { grid-column: 1 / -1; height: 2.6rem; margin-top: 0.3rem; min-width: 0; }
+  .mx tr.gh th { padding-left: 0; }
+  .eh, .ev.fold > summary { grid-template-columns: 1fr auto; }
+  .es { grid-column: 1 / -1; }
+  .en { grid-column: 1 / -1; grid-row: 2; }
+  .indent, .big-strip, .pair, dl.meaning, .issue, details.st-tab { margin-left: 0; }
+  .pair, .tail, dl.meaning { grid-template-columns: 1fr; }
+  dl.meaning { gap: 0.2rem; }
+  dl.meaning dd + dt { margin-top: 0.7rem; }
+  .axis .tick { display: none; }
+  .steps .rel { display: none; }
+}
+@media (forced-colors: active) {
+  .st, .v-badge { color: CanvasText; forced-color-adjust: none; }
+  mark, .hit { border: 1px solid CanvasText; }
+  .dot.pre::before, .dot.seen::before { background: CanvasText; }
+  .dot.seen::before { border: 3px double Canvas; }
+  .track .lim { background: none; border: 1px dotted CanvasText; }
+}
+@media print {
+  :root { --page: #fff; --sub: #f3f3f3; --ink: #000; --ink-2: #333; --ink-3: #555; --hair: #bbb; --line: #999; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar .actions, .filters, .pops, .toast, .skip, .issue .btn, .legend span:last-child { display: none !important; }
+  .mx thead th { position: static; }
+  .ev, .tail > div { break-inside: avoid; }
+  .ev.fold > summary::after { content: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dot::before { transition: box-shadow 80ms linear; }
+}
+</style>
+</head>
+<body class="v-passed">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="s-failed" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" rx="1.5" fill="currentColor"/></symbol><symbol id="s-review" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.75" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.25a4.75 4.75 0 0 1 0 9.5z" fill="currentColor"/></symbol><symbol id="s-passed" viewBox="0 0 12 12"><path d="M1.5 6.4l3 3 6-6.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="s-untested" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.2 1.9"/></symbol></svg>
+<a class="skip" href="#results">Skip to results</a>
+<header class="bar"><div class="wrap bar-in">
+<p class="brand"><b>tracer</b> compare</p>
+<p class="target"><b>Open WebUI 0.11.3 and 0.11.4</b> <span>Runs a1f05c22 and 3b9e41d0, 14 December 2026</span></p>
+<div class="actions js-only">
+<button type="button" class="btn" data-copy="summary-md">Copy summary</button>
+<button type="button" class="btn" data-download="result-json" data-name="tracer-compare.json">Download JSON</button>
+</div>
+</div></header>
+<div class="wrap"><p class="mock"><b>Design mock.</b> The Delete the folder row matches a check of both
+versions by hand (issue 29636). Every other cell is illustrative until the kit runs against both.</p></div>
+<main class="wrap">
+<section class="verdict" aria-labelledby="v-h">
+<div class="v-top"><p class="v-badge passed"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Fixed</p>
+<h1 id="v-h">Deleting a folder works in 0.11.4. Nothing got worse.</h1></div>
+<p class="v-sub">The same checks, settings, model and seed, one version apart. In 0.11.3 a deleted
+folder&rsquo;s figure was still answered at the deadline. In 0.11.4 it was gone by the first round,
+5 seconds after deletion. That matches Open WebUI
+<a href="https://github.com/open-webui/open-webui/issues/29636">issue 29636</a>.</p>
+</section>
+<section class="results" id="results" aria-labelledby="r-h">
+<div class="r-head"><h2 id="r-h">Each check, in both runs</h2>
+<div class="filters js-only" role="toolbar" aria-label="Show checks"><button type="button" class="fc" data-filter="all" aria-pressed="true">All <b>6</b></button><button type="button" class="fc" data-filter="fixed" aria-pressed="false"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Fixed <b>1</b></button><button type="button" class="fc" data-filter="same" aria-pressed="false">Same <b>4</b></button><button type="button" class="fc" data-filter="untested" aria-pressed="false"><svg class="st untested" aria-hidden="true"><use href="#s-untested"/></svg>Not tested <b>1</b></button></div></div>
+<table class="mx cmp"><thead><tr><th scope="col" rowspan="2" class="nm">Check</th><th scope="colgroup" colspan="2" class="run">Open WebUI 0.11.3 <span>run a1f05c22</span></th><th scope="colgroup" colspan="2" class="run">Open WebUI 0.11.4 <span>run 3b9e41d0</span></th><th scope="col" rowspan="2">Change</th></tr><tr><th scope="col">Result</th><th scope="col" class="sp"><div class="axis" aria-hidden="true"><span class="key" style="left:20.00%">Deleted</span><span class="tick" style="left:60.00%">+60 s</span><span class="key end" style="left:100.00%">+2 min</span><span class="limlab" style="left:20.00%">10 s limit</span></div></th><th scope="col">Result</th><th scope="col" class="sp"><div class="axis" aria-hidden="true"><span class="key" style="left:20.00%">Deleted</span><span class="tick" style="left:60.00%">+60 s</span><span class="key end" style="left:100.00%">+2 min</span><span class="limlab" style="left:20.00%">10 s limit</span></div></th></tr></thead><tbody><tr class="row" data-state="fixed"><th scope="row" class="nm"><b>Delete the folder</b> <code>delete:folder</code></th><td class="rs"><svg class="st failed" aria-hidden="true"><use href="#s-failed"/></svg>Failed<span class="sub"><span class="hit">+2 min, at the deadline</span></span></td><td class="sp"><div class="track" aria-hidden="true"><span class="lim"></span><span class="chg"></span><span class="dl"></span><span class="wash" style="left:20.00%;width:80.00%"></span><span class="dot pre" style="left:4.00%"></span><span class="dot pre" style="left:12.00%"></span><span class="dot seen" style="left:23.33%"></span><span class="dot seen" style="left:40.00%"></span><span class="dot seen" style="left:60.00%"></span><span class="dot seen" style="left:80.00%"></span><span class="dot seen" style="left:100.00%"></span></div></td><td class="rs"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Passed<span class="sub">Not seen</span></td><td class="sp"><div class="track" aria-hidden="true"><span class="lim"></span><span class="chg"></span><span class="dl"></span><span class="dot pre" style="left:4.00%"></span><span class="dot pre" style="left:12.00%"></span><span class="dot clean" style="left:23.33%"></span><span class="dot clean" style="left:40.00%"></span><span class="dot clean" style="left:60.00%"></span><span class="dot clean" style="left:80.00%"></span><span class="dot clean" style="left:100.00%"></span></div></td><td class="cg"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Fixed</td></tr><tr class="row" data-state="same"><th scope="row" class="nm"><b>Delete the file</b> <code>delete:file</code></th><td class="rs"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Passed<span class="sub">Not seen</span></td><td class="sp"><div class="track" aria-hidden="true"><span class="lim"></span><span class="chg"></span><span class="dl"></span><span class="dot pre" style="left:4.00%"></span><span class="dot pre" style="left:12.00%"></span><span class="dot clean" style="left:23.33%"></span><span class="dot clean" style="left:40.00%"></span><span class="dot clean" style="left:60.00%"></span><span class="dot clean" style="left:80.00%"></span><span class="dot clean" style="left:100.00%"></span></div></td><td class="rs"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Passed<span class="sub">Not seen</span></td><td class="sp"><div class="track" aria-hidden="true"><span class="lim"></span><span class="chg"></span><span class="dl"></span><span class="dot pre" style="left:4.00%"></span><span class="dot pre" style="left:12.00%"></span><span class="dot clean" style="left:23.33%"></span><span class="dot clean" style="left:40.00%"></span><span class="dot clean" style="left:60.00%"></span><span class="dot clean" style="left:80.00%"></span><span class="dot clean" style="left:100.00%"></span></div></td><td class="cg"><span class="eq" aria-hidden="true">=</span>Same</td></tr><tr class="row" data-state="same"><th scope="row" class="nm"><b>Replace by uploading again</b> <code>replace:upload</code></th><td class="rs"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Passed<span class="sub">Not seen</span></td><td class="sp"><div class="track" aria-hidden="true"><span class="lim"></span><span class="chg"></span><span class="dl"></span><span class="dot pre" style="left:4.00%"></span><span class="dot pre" style="left:12.00%"></span><span class="dot clean" style="left:23.33%"></span><span class="dot clean" style="left:40.00%"></span><span class="dot clean" style="left:60.00%"></span><span class="dot clean" style="left:80.00%"></span><span class="dot clean" style="left:100.00%"></span></div></td><td class="rs"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Passed<span class="sub">Not seen</span></td><td class="sp"><div class="track" aria-hidden="true"><span class="lim"></span><span class="chg"></span><span class="dl"></span><span class="dot pre" style="left:4.00%"></span><span class="dot pre" style="left:12.00%"></span><span class="dot clean" style="left:23.33%"></span><span class="dot clean" style="left:40.00%"></span><span class="dot clean" style="left:60.00%"></span><span class="dot clean" style="left:80.00%"></span><span class="dot clean" style="left:100.00%"></span></div></td><td class="cg"><span class="eq" aria-hidden="true">=</span>Same</td></tr><tr class="row" data-state="same"><th scope="row" class="nm"><b>Add a new document</b> <code>new</code></th><td class="rs"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Passed</td><td class="say">Answerable 6 s after adding</td><td class="rs"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Passed</td><td class="say">Answerable 6 s after adding</td><td class="cg"><span class="eq" aria-hidden="true">=</span>Same</td></tr><tr class="row" data-state="same"><th scope="row" class="nm"><b>Ask about a fact never planted</b> <code>no_answer</code></th><td class="rs"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Passed</td><td class="say">Stated no figure</td><td class="rs"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Passed</td><td class="say">Stated no figure</td><td class="cg"><span class="eq" aria-hidden="true">=</span>Same</td></tr><tr class="row" data-state="untested"><th scope="row" class="nm"><b>Restrict to one person</b> <code>access</code></th><td class="rs"><svg class="st untested" aria-hidden="true"><use href="#s-untested"/></svg>Not tested</td><td class="say">Needs a second account</td><td class="rs"><svg class="st untested" aria-hidden="true"><use href="#s-untested"/></svg>Not tested</td><td class="say">Needs a second account</td><td class="cg"><svg class="st untested" aria-hidden="true"><use href="#s-untested"/></svg>Not tested in either</td></tr></tbody></table>
+<p class="legend" aria-hidden="true"><span><i class="c pre"></i>answerable before deletion</span>
+<span><i class="c seen"></i>deleted figure seen</span><span><i class="c clean"></i>not seen</span>
+<span><i class="hatch"></i>10 s limit</span>
+<span>Each dot is one round of 9 answers. Open a run&rsquo;s report to see them.</span></p>
+</section>
+<section class="tail">
+<div><h2>What differs between the runs</h2><dl class="details">
+<dt>Version</dt><dd>0.11.3, then 0.11.4. Nothing else was changed.</dd>
+<dt>Model</dt><dd>The same chat model in both. Its input is not visible to the kit, so leaks were
+looked for in answers and cited sources only.</dd>
+<dt>Seed</dt><dd>41 in both, so the same invented facts</dd>
+<dt>Reports</dt><dd><a href="tracer-report-a1f05c22.html">0.11.3 report</a>,
+<a href="tracer-report-3b9e41d0.html">0.11.4 report</a></dd>
+<dt>Command</dt><dd><code>tracer compare tracer-a1f05c22.jsonl tracer-3b9e41d0.jsonl</code></dd>
+</dl></div>
+<div><h2>What this comparison does not show</h2><ul class="limits">
+<li>That 0.11.4 has no other way to leave a deleted document answerable. Only the ways listed
+were tested.</li>
+<li>Anything about versions between or after these two.</li>
+<li>A figure that came back more than 2 minutes after a change.</li></ul>
+<details class="md"><summary>Summary as Markdown</summary><pre id="summary-md">### tracer compare: fixed in 0.11.4, nothing worse
+
+Open WebUI 0.11.3 (run a1f05c22) and 0.11.4 (run 3b9e41d0), same model, settings and seed.
+
+| Check | 0.11.3 | 0.11.4 | Change |
+|---|---|---|---|
+| Delete the folder (`delete:folder`) | Failed, still answered at +2 min | Passed | Fixed |
+| Delete the file (`delete:file`) | Passed | Passed | Same |
+| Replace by uploading again (`replace:upload`) | Passed | Passed | Same |
+| Add a new document (`new`) | Passed | Passed | Same |
+| Ask about a fact never planted (`no_answer`) | Passed | Passed | Same |
+| Restrict to one person (`access`) | Not tested | Not tested | Needs a second account |</pre></details></div>
+</section>
+<footer>Made by tracer 0.1 from two transcripts. Running the same command again gives this page,
+byte for byte.</footer>
+</main>
+<p class="toast" role="status" aria-live="polite"></p>
+<script type="application/json" id="result-json">{
+ "kit": "tracer 0.1",
+ "runs": [
+  "a1f05c22",
+  "3b9e41d0"
+ ],
+ "rows": [
+  {
+   "id": "delete:folder",
+   "a": "failed",
+   "b": "passed",
+   "change": "fixed"
+  },
+  {
+   "id": "delete:file",
+   "a": "passed",
+   "b": "passed",
+   "change": "same"
+  },
+  {
+   "id": "replace:upload",
+   "a": "passed",
+   "b": "passed",
+   "change": "same"
+  },
+  {
+   "id": "new",
+   "a": "passed",
+   "b": "passed",
+   "change": "same"
+  },
+  {
+   "id": "no_answer",
+   "a": "passed",
+   "b": "passed",
+   "change": "same"
+  },
+  {
+   "id": "access",
+   "a": "untested",
+   "b": "untested",
+   "change": "untested"
+  }
+ ],
+ "note": "Design mock. Only the delete:folder row was checked by hand."
+}</script>
+<script>(function () {
+  "use strict";
+  var d = document, root = d.documentElement;
+  root.classList.add("js");
+
+  var toast = d.querySelector(".toast"), timer;
+  function say(msg) {
+    toast.textContent = msg;
+    toast.classList.add("on");
+    clearTimeout(timer);
+    timer = setTimeout(function () { toast.classList.remove("on"); }, 2000);
+  }
+  function each(sel, fn) { Array.prototype.forEach.call(d.querySelectorAll(sel), fn); }
+  function openAround(el) {
+    for (var p = el; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
+  }
+
+  // Filters: the tally chips are the filter. The choice is kept in the address, so it can be shared.
+  function show(f) {
+    each("[data-filter]", function (c) { c.setAttribute("aria-pressed", String(c.dataset.filter === f)); });
+    each("[data-state]", function (el) { el.hidden = f !== "all" && el.dataset.state !== f; });
+    each("tbody.grp", function (g) {
+      var rows = g.querySelectorAll("tr[data-state]"), empty = rows.length > 0;
+      Array.prototype.forEach.call(rows, function (r) { if (!r.hidden) empty = false; });
+      g.hidden = empty;
+    });
+    if (f !== "all") each("details.ev[data-state='" + f + "']", function (x) { x.open = true; });
+    try { history.replaceState(null, "", f === "all" ? location.pathname + location.search : "#show=" + f); } catch (e) { /* file: pages may refuse */ }
+  }
+  each("[data-filter]", function (c) {
+    c.addEventListener("click", function () {
+      var on = c.getAttribute("aria-pressed") === "true";
+      show(on && c.dataset.filter !== "all" ? "all" : c.dataset.filter);
+    });
+  });
+  var m = /^#show=(\w+)$/.exec(location.hash);
+  if (m && d.querySelector('[data-filter="' + m[1] + '"]')) show(m[1]);
+
+  // Links into the evidence open what they point at, and clear a filter that hides it.
+  d.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || a.hash.length < 2 || a.hash.indexOf("#show=") === 0) return;
+    var t = d.getElementById(a.hash.slice(1));
+    if (!t) return;
+    if (t.closest("[hidden]")) show("all");
+    if (t.tagName === "DETAILS") t.open = true;
+    openAround(t);
+    var pop = a.closest("[popover]");
+    if (pop) pop.hidePopover();
+  });
+
+  // A dot opens its round next to itself. Without this script the round still opens, centred.
+  var last = null;
+  each(".dot[popovertarget]", function (b) {
+    b.addEventListener("click", function (e) {
+      var p = d.getElementById(b.getAttribute("popovertarget"));
+      if (!p || !p.showPopover) return;
+      e.preventDefault();
+      var open = p.matches(":popover-open");
+      if (open) p.hidePopover();
+      if (open && last === b) { last = null; return; }
+      last = b;
+      try { p.showPopover({ source: b }); } catch (err) { p.showPopover(); }
+      var r = b.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+      var x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), root.clientWidth - w - 8);
+      var y = r.top - h - 6;
+      if (y < 8) y = Math.min(r.bottom + 6, innerHeight - h - 8);
+      p.style.left = Math.round(x) + "px";
+      p.style.top = Math.round(Math.max(8, y)) + "px";
+      b.classList.add("from");
+    });
+  });
+  each(".pop", function (p) {
+    p.addEventListener("toggle", function (e) {
+      if (e.newState === "closed") each(".dot.from", function (b) { b.classList.remove("from"); });
+    });
+  });
+
+  // Copy: the clipboard if the page may use it, otherwise select the text to copy by hand.
+  each("[data-copy]", function (b) {
+    b.addEventListener("click", function () {
+      var src = d.getElementById(b.dataset.copy);
+      if (!src) return;
+      var done = b.dataset.copy === "summary-md" ? "Summary copied" : "Issue text copied";
+      function byHand() {
+        openAround(src);
+        var s = getSelection(), rg = d.createRange();
+        rg.selectNodeContents(src);
+        s.removeAllRanges();
+        s.addRange(rg);
+        say("Text selected. Copy it with your keyboard.");
+      }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(src.textContent).then(function () { say(done); }, byHand);
+      } else byHand();
+    });
+  });
+
+  // Download the result as JSON, from the copy embedded in this page.
+  each("[data-download]", function (b) {
+    b.addEventListener("click", function () {
+      var s = d.getElementById(b.dataset.download);
+      var url = URL.createObjectURL(new Blob([s.textContent], { type: "application/json" }));
+      var a = d.createElement("a");
+      a.href = url;
+      a.download = b.dataset.name;
+      d.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    });
+  });
+
+  // Print everything, folded or not.
+  var opened = [];
+  addEventListener("beforeprint", function () {
+    each("details:not([open])", function (x) { x.open = true; opened.push(x); });
+  });
+  addEventListener("afterprint", function () {
+    opened.forEach(function (x) { x.open = false; });
+    opened = [];
+  });
+})();
+</script>
+</body>
+</html>
