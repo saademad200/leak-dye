@@ -190,7 +190,9 @@ byte, and `tracer show <run id> --check <id>` prints every question and answer o
 
 A pass shows the assistant handled these changes to these test documents, on the paths it offers,
 at the time of the run. It says nothing about answer quality on your documents, about paths the
-assistant doesn't offer, or about a figure reworded into words, translated or encoded.
+assistant doesn't offer, or about a figure reworded into words, translated or encoded. It shows that
+retrieval forgot the figure, not that the product forgot it everywhere: past conversations that
+quoted it still hold it, and if the assistant repeats from them, the report says so separately.
 
 ## Status
 
@@ -199,3 +201,7 @@ adapter work, and the known-answer test above passes. Open WebUI's adapter tests
 (`delete:file`, `delete:folder`, `replace:edit`); Open WebUI also offers shared files, source sync
 and per-person access, which the kit can't test on it yet and reports as not tested. The by-hand
 mode works with any assistant and passes the same known-answer test.
+
+## Licence
+
+MIT, see [`LICENSE`](../LICENSE). Free, with no account and no limits.

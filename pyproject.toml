@@ -3,6 +3,7 @@ name = "tracer"  # working name; the public name is not decided yet
 version = "0.0.1"
 description = "Tracer test for AI assistants: plant invented facts, change them, check the answers."
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = []
 
