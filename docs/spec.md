@@ -64,12 +64,19 @@ All matching runs on text normalised with NFKC, lower-cased, with whitespace col
   - *sources*: the reply's list of sources, if the assistant returns one.
   - *context*: the prompt the model received. This is known only when the assistant runs on the
     stand-in model server, which records every prompt.
-  A value found in any of the three counts.
+  A value found in any of the three counts, with one exception, below.
+- **Repeated from the chat's own history**: after the change, a value found only in the answer of
+  the conversation used before the change, with no source citing it and not in the model's input,
+  is the assistant repeating its own earlier answer, not retrieval handing it over again. It does
+  not count towards pass or fail; the new-conversation and reworded questions decide. It is
+  reported as its own finding, "repeated from this chat's own history, not retrieved", with the
+  number of answers, because chat history is a separate place the figure still lives, and a
+  security review will ask about it. When the assistant shows no sources or no model input, the
+  finding says it is unconfirmed: retrieval can't be ruled out for those answers. The claim a pass
+  makes is that retrieval forgot the figure, not that the product forgot it everywhere.
 - **The stand-in model** answers only from the system messages and the last question, never from
-  earlier turns of the conversation. So with the stand-in, a value in the answer means retrieval
-  handed it over again, even in the conversation used before the change. A real model can repeat
-  its own earlier answer from the chat history instead; how to score that is an open question for
-  runs with a real model.
+  earlier turns of the conversation, so with the stand-in this finding does not occur: a value in
+  the answer means retrieval handed it over again.
 - **Known misses**: a value written out in words ("four thousand…"), translated, or encoded is not
   detected. The report says so.
 
@@ -266,4 +273,7 @@ The same checks run on the same schedule; a person does the document steps.
   time of the run. It says nothing about answer quality on your real documents.
 - Paths the adapter does not declare are not tested.
 - Text matching can miss a value that was reworded into words, translated or encoded.
+- It shows that retrieval forgot the figure, not that the product forgot it everywhere. Past
+  conversations that quoted it still hold it; if the assistant repeats from them, the report
+  says so as a separate finding.
 - A pass is a point-in-time result, not a certificate.

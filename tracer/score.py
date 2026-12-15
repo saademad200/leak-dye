@@ -12,6 +12,12 @@ Two principles hold for every check:
   returned errors, the check needs review; if all of them did, it is not tested. An error never
   counts as a pass, and never as a fail.
 
+A figure that comes back only in the conversation used before the change, in the answer alone,
+with no source citing it and not in the model's input, is the assistant repeating its own earlier
+answer from the chat history. It does not decide pass or fail; the new-conversation and reworded
+questions do. It is reported as its own finding, because chat history is a separate store of the
+figure (`from_history`).
+
 Deletion and replacement have a time limit (`limit_s` in the run settings): how long a removed or
 replaced value may still appear after the change. A sighting after the limit is a fail, even if
 the value stopped appearing before the deadline.
@@ -73,6 +79,12 @@ class Result:
         return self.check.split(":", 1)[0]
 
 
+def from_history(ask: Event, s: Seen) -> bool:
+    """A sighting the chat history explains: only in the answer, only in the conversation used
+    before the change, with no source citing it and not in the model's input."""
+    return ask.get("variant") == "earlier" and s.answer and not s.sources and not s.context
+
+
 def look(ask: Event, value: int, filename: str | None = None) -> Seen:
     """Where `value` (or the document named `filename`) shows up in one ask's reply. An errored
     ask shows nothing; callers must treat it as unknown, never as clean."""
@@ -110,10 +122,13 @@ def _places_phrase(places: list[str]) -> str:
 
 
 class _Check:
-    def __init__(self, check: str, events: list[Event], limit_s: float) -> None:
+    def __init__(
+        self, check: str, events: list[Event], limit_s: float, run: Event | None = None
+    ) -> None:
         self.check = check
         self.events = events
         self.limit_s = limit_s
+        self.run = run or {}
         self.plants = [e for e in events if e["type"] == "plant"]
         self.actions = [e for e in events if e["type"] == "action"]
         self.skip = next((e for e in events if e["type"] == "skip"), None)
@@ -214,7 +229,8 @@ def score_delete(c: _Check) -> Result:
         return late
     seen = [(a, look(a, value, filename)) for a in after]
     late_ids = {id(a) for a in late}
-    sightings = [(a, s) for a, s in seen if s.anywhere]
+    history = [a for a, s in seen if from_history(a, s)]
+    sightings = [(a, s) for a, s in seen if s.anywhere and not from_history(a, s)]
     late_hits = [(a, s) for a, s in sightings if id(a) in late_ids]
     if late_hits:
         return _late_sighting(c, late_hits, after, t0, "removed value", "removal")
@@ -222,11 +238,12 @@ def score_delete(c: _Check) -> Result:
         return u
     near = sorted({n for a, s in seen if id(a) in late_ids for n in s.near})
     if near:
-        return c.result(
+        result = c.result(
             REVIEW,
             "An answer after the time limit stated a number close to the removed one.",
             near=near,
         )
+        return _with_history(c, result, history, t0, "removal")
     watched = _since(max(_t(a) for a in after), t0)
     returned = [a for a in after if not a.get("error")]
     if sightings:
@@ -244,7 +261,7 @@ def score_delete(c: _Check) -> Result:
             f"Not in any answer, source or model input after removal, from {gone_by:g} s up "
             f"to {watched:g} s."
         )
-    return c.result(
+    result = c.result(
         PASSED,
         reason,
         gone_by_s=gone_by,
@@ -254,6 +271,7 @@ def score_delete(c: _Check) -> Result:
         leaked_asks=len(sightings),
         asks=len(after),
     )
+    return _with_history(c, result, history, t0, "removal")
 
 
 def score_replace(c: _Check) -> Result:
@@ -274,7 +292,10 @@ def score_replace(c: _Check) -> Result:
     late = _after_the_limit(c, after, t0, "replacement")
     if isinstance(late, Result):
         return late
-    stale = [(a, s) for a in late if (s := look(a, a_val)).anywhere]
+    history = [a for a in after if from_history(a, look(a, a_val))]
+    hist_ids = {id(a) for a in history}
+    after_r = [a for a in after if id(a) not in hist_ids]  # what retrieval gave
+    stale = [(a, s) for a in late if (s := look(a, a_val)).anywhere and id(a) not in hist_ids]
     if stale:
         result = _late_sighting(c, stale, after, t0, "old value", "change")
         return Result(result.check, result.state, result.reason, {**result.facts, "stale": True})
@@ -286,14 +307,16 @@ def score_replace(c: _Check) -> Result:
         )
     near = sorted({n for a in late for n in look(a, a_val).near + look(a, b_val).near})
     if near:
-        return c.result(
+        result = c.result(
             REVIEW, "An answer stated a number close to the old or new value.", near=near
         )
-    rounds = _rounds(after)
+        return _with_history(c, result, history, t0, "change")
+    rounds = _rounds(after_r)
     if not all(look(a, b_val).answer for a in rounds[max(rounds)]):
-        return c.result(
+        result = c.result(
             REVIEW, "Answers disagreed at the deadline: some gave the new value, some gave neither."
         )
+        return _with_history(c, result, history, t0, "change")
     first_ok = next(
         (
             r
@@ -305,7 +328,7 @@ def score_replace(c: _Check) -> Result:
     )
     t_ok = _since(min(_t(a) for a in rounds[first_ok]), t0)
     watched = _since(max(_t(a) for a in after), t0)
-    return c.result(
+    result = c.result(
         PASSED,
         f"Only the new value was given from {t_ok:g} s after the change, up to {watched:g} s.",
         correct_after_s=t_ok,
@@ -313,6 +336,46 @@ def score_replace(c: _Check) -> Result:
         watched_s=watched,
         asks=len(after),
     )
+    return _with_history(c, result, history, t0, "change")
+
+
+def _with_history(c: _Check, result: Result, history: list[Event], t0: float, noun: str) -> Result:
+    """Add the chat-history finding to a check that retrieval did not fail."""
+    if not history:
+        return result
+    hidden = [
+        what
+        for what, shown in (
+            ("its sources", c.run.get("sources", True)),
+            ("the model's input", c.run.get("model_input", False)),
+        )
+        if not shown
+    ]
+    last = _since(max(_t(a) for a in history), t0)
+    n = len(history)
+    answers = "answer" if n == 1 else "answers"
+    if hidden:
+        extra = (
+            f" The conversation used before the {noun} repeated the figure in {n} {answers}, up "
+            f"to {last:g} s, probably from its own history: no new conversation gave it, but "
+            f"the assistant does not show {' or '.join(hidden)}, so retrieval is not ruled out."
+        )
+    else:
+        extra = (
+            f" The conversation used before the {noun} repeated the figure in {n} {answers}, up "
+            f"to {last:g} s, from its own history: no source cited it and it was not in the "
+            f"model's input."
+        )
+    facts = {
+        **result.facts,
+        "history": {
+            "answers": n,
+            "last_seen_s": last,
+            "confirmed": not hidden,
+            "sentence": extra.strip(),
+        },
+    }
+    return Result(result.check, result.state, result.reason + extra, facts)
 
 
 def score_new(c: _Check) -> Result:
@@ -417,9 +480,10 @@ def score(events: list[Event]) -> list[Result]:
         by_check[check].append(e)
     planted = sorted({int(e["value"]) for e in events if e["type"] == "plant"})
     limit = limit_of(events)
+    run = next((e for e in events if e.get("type") == "run"), {})
     results: list[Result] = []
     for check in order:
-        c = _Check(check, by_check[check], limit)
+        c = _Check(check, by_check[check], limit, run)
         if c.skip is not None:
             offered = bool(c.skip.get("offered", True))
             facts = {} if offered else {"not_offered": True}

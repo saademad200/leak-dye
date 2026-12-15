@@ -198,6 +198,7 @@ h2 { font: 800 1.25rem/1.25 var(--sans); letter-spacing: -0.01em; }
 .dot.seen::before { background: var(--dye); }
 .dot.clean::before { background: var(--page); border: 2px solid var(--ink-3); }
 .dot.mixed::before { background: var(--page); border: 3px solid var(--review); }
+.dot.history::before { background: radial-gradient(circle, var(--dye) 0 2px, var(--page) 2.5px); border: 2px solid var(--dye); }
 .dot:hover::before, .dot:focus-visible::before, .dot.from::before { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink); }
 .dot:focus-visible { outline: 0; }
 .track.big { position: relative; inset: auto; height: 3.4rem; }
@@ -225,6 +226,7 @@ i.c.pre { background: var(--pre); }
 i.c.seen { background: var(--dye); }
 i.c.clean { border: 2px solid var(--ink-3); }
 i.c.mixed { border: 2.5px solid var(--review); }
+i.c.history { background: radial-gradient(circle, var(--dye) 0 1.5px, transparent 2px); border: 2px solid var(--dye); }
 i.c.new { background: var(--ink); width: 8px; height: 8px; margin-inline: 1px calc(0.35rem + 1px); }
 
 /* Compare: the same checks in two runs, side by side */

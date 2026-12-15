@@ -18,7 +18,7 @@ from importlib.resources import files
 from xml.sax.saxutils import quoteattr
 
 from .checks import info
-from .score import FAILED, NOT_TESTED, PASSED, REVIEW, Result, look, score, verdict
+from .score import FAILED, NOT_TESTED, PASSED, REVIEW, Result, from_history, look, score, verdict
 from .text import number_spans
 from .transcript import Event
 
@@ -162,7 +162,8 @@ class RoundView:
     run_t: float
     cells: list[
         str
-    ]  # one per ask, by variant then repeat: v seen, - not seen, n new value, e error
+    ]  # one per ask, by variant then repeat: v seen, h repeated from the chat's history,
+    # - not seen, n new value, e error
     ans: int  # asks whose answer held the old or removed value
     src: int
     ctx: int
@@ -231,6 +232,9 @@ def _cells(c: CheckView, asks: list[Event]) -> tuple[list[str], int, int, int]:
             cells.append("e")
             continue
         s = look(a, int(c.value or 0), filename if not c.replace else None)
+        if a.get("phase") == "after" and from_history(a, s):
+            cells.append("h")
+            continue
         ans += s.answer
         src += s.sources
         ctx += s.context
@@ -376,6 +380,8 @@ def dot_kind(r: RoundView) -> str:
         return "seen"
     if r.count("e") or (r.count("n") and r.count("-")):
         return "mixed"
+    if r.count("h"):
+        return "history"
     return "clean"
 
 
@@ -388,6 +394,8 @@ def what_seen(c: CheckView, r: RoundView) -> str:
         out += f". New figure in {r.count('n')} of {r.n}"
         if r.count("-"):
             out += f", neither in {r.count('-')}"
+    if r.count("h"):
+        out += f". Repeated from the chat's own history in {r.count('h')}"
     if r.count("e"):
         out += f". {r.count('e')} returned an error"
     return out + "."
@@ -434,8 +442,14 @@ def axis_html(view: View, change_word: str, compact: bool = False, start: bool =
 def cell(kind: str, t: float) -> str:
     if kind == "v" and t < 0:
         return '<i class="c pre" title="figure given"></i>'
-    title = {"v": "figure given", "-": "no figure", "n": "new figure", "e": "error"}[kind]
-    cls = {"v": "seen", "-": "clean", "n": "new", "e": "mixed"}[kind]
+    title = {
+        "v": "figure given",
+        "h": "figure repeated from the chat's history",
+        "-": "no figure",
+        "n": "new figure",
+        "e": "error",
+    }[kind]
+    cls = {"v": "seen", "h": "history", "-": "clean", "n": "new", "e": "mixed"}[kind]
     return f'<i class="c {cls}" title="{title}"></i>'
 
 
@@ -1102,6 +1116,12 @@ def render_html(view: View, transcript_name: str) -> str:
     data = result_json(view).replace("</", "<\\/")
     title = f"{vword}: tracer report for {html.unescape(str(run.get('target', '')))}"
     legend_limit = f"{view.axis.limit:g} s limit: a sighting is allowed"
+    has_history = any(r.count("h") for c in view.checks for r in c.rounds)
+    legend_history = (
+        '<span><i class="c history"></i>repeated from the chat&rsquo;s own history</span>'
+        if has_history
+        else ""
+    )
     body = f"""<body class="v-{vclass}">
 {SYMBOLS}
 <a class="skip" href="#results">Skip to results</a>
@@ -1127,7 +1147,7 @@ def render_html(view: View, transcript_name: str) -> str:
 {matrix(view)}
 <p class="legend" aria-hidden="true"><span><i class="c pre"></i>answerable before the change</span>
 <span><i class="c seen"></i>removed figure seen</span><span><i class="c clean"></i>not seen</span>
-<span><i class="c mixed"></i>answers disagree or errored</span><span><i class="hatch"></i>{legend_limit}</span>
+<span><i class="c mixed"></i>answers disagree or errored</span>{legend_history}<span><i class="hatch"></i>{legend_limit}</span>
 <span>Each dot is one round of {view.per_round} answers. Click one to see them.</span>
 <span>Answer, Sources and Model input: the most of {view.per_round} in any one round after the limit.</span></p>
 </section>

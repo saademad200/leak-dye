@@ -124,11 +124,24 @@ def _second_line(view: View, c: CheckView, st: Style) -> str:
             f"seen {float(f.get('last_seen_s', 0)):g} s after the {c.noun}, past the "
             f"{view.axis.limit:g} s limit: {where}"
         )
+    history = f.get("history")
+    note = ""
+    if history and c.state in ("passed", "review"):
+        n = int(history["answers"])
+        lead = "repeated" if history.get("confirmed") else "probably repeated"
+        note = (
+            f"{lead} from this chat's own history, not retrieved: {n} "
+            f"{'answer' if n == 1 else 'answers'} in the chat used before the {c.noun}"
+        )
     if c.state == "passed" and c.group == "removal":
         seen = [r.t for r in c.rounds if r.t >= 0 and r.count("v")]
-        if seen:
-            return f"last seen {round(max(seen)):g} s after the {c.noun}, within the limit"
-        return ""
+        line = (
+            f"last seen {round(max(seen)):g} s after the {c.noun}, within the limit" if seen else ""
+        )
+        return "\n".join(x for x in (line, note) if x)
+    if c.state == "review" and note and history:
+        reason = c.summary.replace(str(history["sentence"]), "").strip()
+        return f"{_lower_first(reason).rstrip('.')}\n{note}"
     if c.state in ("failed", "review", "untested"):
         return _lower_first(c.summary).rstrip(".")
     return ""
@@ -152,8 +165,7 @@ def print_results(view: View, out: TextIO, st: Style) -> None:
     for c in shown:
         mark = st.state(c.state, f"{MARK[c.state]:<14}")
         out.write(f"  {mark}  {c.name:<{width}} {c.id}\n")
-        line = _second_line(view, c, st)
-        if line:
+        for line in _second_line(view, c, st).splitlines():
             out.write(f"  {'':<14}  {line}\n")
     if offered:
         names = "; ".join(c.name[0].lower() + c.name[1:] for c in offered)
