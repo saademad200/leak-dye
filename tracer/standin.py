@@ -80,15 +80,18 @@ class Exchange:
 def read_prompt(messages: Iterable[dict[str, Any]]) -> tuple[str, str, str]:
     """(question, context, whole prompt) from a chat request's messages.
 
+    Only the system messages and the last user message count: earlier turns of a conversation are
+    ignored, so the answer shows what retrieval handed the model, not what the chat already said.
     The question is the last `<user_query>` block if the assistant's template uses one, else the
     text after the context block in the last user message, else the whole last user message.
-    The context is the last `<context>` block if present, else every message except the question.
+    The context is the last `<context>` block if present, else those messages minus the question.
     """
-    msgs = [(str(m.get("role", "")), _text_of(m.get("content"))) for m in messages]
+    every = [(str(m.get("role", "")), _text_of(m.get("content"))) for m in messages]
+    users = [t for r, t in every if r == "user"]
+    last_user = users[-1] if users else ""
+    msgs = [(r, t) for r, t in every if r == "system"] + ([("user", last_user)] if users else [])
     prompt = "\n\n".join(f"[{role}]\n{text}" for role, text in msgs)
     queries = _QUERY.findall(prompt)
-    users = [t for r, t in msgs if r == "user"]
-    last_user = users[-1] if users else ""
     after_context = (
         last_user.rsplit("</context>", 1)[1].strip() if "</context>" in last_user else ""
     )

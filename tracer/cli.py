@@ -11,18 +11,29 @@ import argparse
 import datetime as dt
 import hashlib
 import os
+import secrets
 import sys
 import textwrap
 from pathlib import Path
 from typing import ClassVar, TextIO
 
 from . import __version__, standin
-from .clock import SimClock
+from .adapters import available
+from .adapters import load as load_adapter
+from .adapters.base import Adapter, AdapterError, Capabilities, Target
+from .clock import RealClock, SimClock
+from .compare import CHANGE, render_compare
+from .compare import headline as compare_headline
+from .compare import labels as compare_labels
+from .compare import pairs as compare_pairs
+from .compare import worse as compare_worse
 from .report import (
+    LABEL,
     SEVERITY,
     CheckView,
     View,
     build_view,
+    clock,
     headline,
     junit_xml,
     render_html,
@@ -36,6 +47,7 @@ from .transcript import Transcript, read
 
 EXIT = {"passes": 0, "fails": 1, "needs review": 2, "not tested": 3}
 ERROR, STOPPED = 4, 130
+TOKEN_VAR = "TRACER_TOKEN"
 
 HELP = """\
 tracer checks what an AI assistant does when its documents change.
@@ -51,7 +63,11 @@ Then read what it found:
   tracer show <run id> --check <check id>   every question and answer for one check
   tracer report <transcript>                the HTML report again, from a transcript
 
-Connecting your own assistant comes next; Open WebUI is first.
+On your own assistant (Open WebUI first), with a token in $TRACER_TOKEN:
+  tracer doctor openwebui --url <address> --model <model>   check the setup; changes nothing
+  tracer run openwebui --url <address> --model <model>      every check, about 5 minutes
+  tracer compare <run id> <run id>                          two runs side by side
+
 All commands:  tracer --help
 """
 
@@ -113,8 +129,16 @@ def _second_line(view: View, c: CheckView, st: Style) -> str:
             return f"last seen {round(max(seen)):g} s after the {c.noun}, within the limit"
         return ""
     if c.state in ("failed", "review", "untested"):
-        return c.summary[0].lower() + c.summary[1:].rstrip(".")
+        return _lower_first(c.summary).rstrip(".")
     return ""
+
+
+def _lower_first(text: str) -> str:
+    """Lowercase the first letter, unless the sentence starts with a name ("Open WebUI ...")."""
+    words = text.split(maxsplit=2)
+    if len(words) > 1 and words[1][:1].isupper():
+        return text
+    return text[:1].lower() + text[1:]
 
 
 def print_results(view: View, out: TextIO, st: Style) -> None:
@@ -123,9 +147,10 @@ def print_results(view: View, out: TextIO, st: Style) -> None:
         (c for c in view.checks if c.state != "offered"),
         key=lambda c: (SEVERITY[c.state], c.group != "removal"),
     )
+    width = max([32, *(len(c.name) for c in shown)])
     for c in shown:
         mark = st.state(c.state, f"{MARK[c.state]:<14}")
-        out.write(f"  {mark}  {c.name:<32} {c.id}\n")
+        out.write(f"  {mark}  {c.name:<{width}} {c.id}\n")
         line = _second_line(view, c, st)
         if line:
             out.write(f"  {'':<14}  {line}\n")
@@ -159,39 +184,30 @@ def demo_run_id(sample: str, seed: int) -> str:
     return hashlib.sha256(f"tracer-demo:{sample}:{seed}".encode()).hexdigest()[:8]
 
 
-def cmd_demo(args: argparse.Namespace, out: TextIO) -> int:
+def _finish(
+    view: View,
+    paths: tuple[Path, Path],
+    args: argparse.Namespace,
+    out: TextIO,
+    first_line: str,
+    more_next: list[tuple[str, str]],
+) -> int:
+    """Everything after a run: results, cleanup, files, verdict and what to do next."""
     st = Style(out)
-    sample = "careful" if args.careful else "leaky"
-    profile = PROFILES[sample]
-    run_id = demo_run_id(sample, args.seed)
-    outdir = Path(args.out)
-    outdir.mkdir(parents=True, exist_ok=True)
-    transcript_path = outdir / f"tracer-{run_id}.jsonl"
-    report_path = outdir / f"tracer-report-{run_id}.html"
-    what = (
-        "which has deliberate faults" if sample == "leaky" else "which removes documents correctly"
-    )
-    out.write(f"Testing the {profile.name[0].lower() + profile.name[1:]}, {what}.\n")
-    clock = SimClock()
-    settings = Settings(run_id, args.seed, dt.date.today().isoformat())
-    with Transcript(transcript_path, overwrite=True) as transcript:
-        runner = Runner(SampleAssistant(profile, clock), clock, transcript, settings)
-        try:
-            runner.run()
-        except KeyboardInterrupt:
-            out.write("Stopped. The test documents were removed.\n")
-            return STOPPED
-    view = build_view(read(transcript_path))
+    transcript_path, report_path = paths
     planted = int((view.cleanup or {}).get("planted", 0))
-    total = float(view.events[-1].get("t", 0.0))
     out.write(
-        f"Simulated clock: {secs(total)} of run time in under a second. No model, no key.\n"
-        f"Planted {planted} test documents with invented figures. "
+        first_line + f"Planted {planted} test documents with invented figures. "
         f"Time limit {view.axis.limit:g} s, deadline {secs(view.axis.hi)}.\n"
     )
     print_results(view, out, st)
-    left = (view.cleanup or {}).get("left") or []
-    out.write(f"Cleanup: removed {planted - len(left)} of {planted} test documents.\n")
+    left = [str(x) for x in (view.cleanup or {}).get("left") or []]
+    cleanup_error = (view.cleanup or {}).get("error")
+    if cleanup_error:
+        out.write(f"Cleanup failed: {cleanup_error}\n")
+    else:
+        out.write(f"Cleanup: removed {planted - len(left)} of {planted} test documents.\n")
+        out.writelines(f"  not removed: {x}\n" for x in left)
     report_path.write_text(render_html(view, transcript_path.name), encoding="utf-8")
     out.write(f"Report:      {report_path}\nTranscript:  {transcript_path}\n")
     _write_outputs(view, args)
@@ -212,20 +228,210 @@ def cmd_demo(args: argparse.Namespace, out: TextIO) -> int:
     nxt = []
     if worst is not None:
         where = "" if args.out == "." else f" --dir {args.out}"
-        cmd = f"tracer show {run_id} --check {worst.id}{where}"
+        what = "failure" if worst.state == "failed" else "check"
         nxt.append(
             (
-                cmd,
-                "every question and answer for the "
-                + ("failure" if worst.state == "failed" else "check"),
+                f"tracer show {view.run_id} --check {worst.id}{where}",
+                f"every question and answer for the {what}",
             )
         )
-    if sample == "leaky":
-        nxt.append(("tracer demo --careful", "the same checks on the well-behaved sample"))
+    nxt += more_next
     if nxt:
         width = max(len(c) for c, _ in nxt) + 3
         out.write("Next:\n" + "".join(f"  {c:<{width}}{d}\n" for c, d in nxt))
     return _exit_code(view, args.fail_on)
+
+
+def _paths(outdir: str, run_id: str) -> tuple[Path, Path]:
+    d = Path(outdir)
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"tracer-{run_id}.jsonl", d / f"tracer-report-{run_id}.html"
+
+
+def cmd_demo(args: argparse.Namespace, out: TextIO) -> int:
+    sample = "careful" if args.careful else "leaky"
+    profile = PROFILES[sample]
+    run_id = demo_run_id(sample, args.seed)
+    transcript_path, report_path = _paths(args.out, run_id)
+    what = (
+        "which has deliberate faults" if sample == "leaky" else "which removes documents correctly"
+    )
+    out.write(f"Testing the {profile.name[0].lower() + profile.name[1:]}, {what}.\n")
+    clock = SimClock()
+    settings = Settings(run_id, args.seed, dt.date.today().isoformat())
+    with Transcript(transcript_path, overwrite=True) as transcript:
+        runner = Runner(SampleAssistant(profile, clock), clock, transcript, settings)
+        try:
+            runner.run()
+        except KeyboardInterrupt:
+            out.write("Stopped. The test documents were removed.\n")
+            return STOPPED
+    view = build_view(read(transcript_path))
+    total = float(view.events[-1].get("t", 0.0))
+    first = f"Simulated clock: {secs(total)} of run time in under a second. No model, no key.\n"
+    more = []
+    if sample == "leaky":
+        more.append(("tracer demo --careful", "the same checks on the well-behaved sample"))
+    return _finish(view, (transcript_path, report_path), args, out, first, more)
+
+
+# -- real assistants ------------------------------------------------------------------------------
+
+
+def _target(args: argparse.Namespace) -> Target:
+    options: dict[str, str] = {}
+    for kv in args.set or []:
+        key, sep, value = kv.partition("=")
+        if not sep or not key.strip():
+            raise ValueError(f"--set wants key=value, not {kv!r}")
+        options[key.strip()] = value.strip()
+    return Target(
+        url=args.url,
+        model=args.model,
+        token=os.environ.get(TOKEN_VAR) or None,
+        standin_log=args.standin_log,
+        options=options,
+    )
+
+
+def _connect(args: argparse.Namespace) -> Adapter:
+    return load_adapter(args.adapter)(_target(args))
+
+
+def _about(caps: Capabilities, out: TextIO) -> None:
+    run = [f"delete:{p}" for p in caps.remove_paths] + [f"sync:{p}" for p in caps.sync_paths]
+    run += [f"replace:{p}" for p in caps.change_paths]
+    out.write(f"Paths it can test: {', '.join(run) or 'none'}.\n")
+    if caps.untested:
+        out.write(f"Offered, not tested yet: {', '.join(sorted(caps.untested))}.\n")
+    if caps.not_offered:
+        out.write(f"Not offered: {', '.join(sorted(caps.not_offered))}.\n")
+
+
+def _minutes(caps: Capabilities, s: Settings) -> int:
+    n = len(caps.remove_paths) + len(caps.sync_paths) + len(caps.change_paths)
+    last_change = s.first_add_s + s.stagger_s * max(n - 1, 0) + s.change_after_s
+    return int((last_change + s.deadline_s) // 60) + 1
+
+
+def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
+    adapter = _connect(args)
+    caps = adapter.capabilities()
+    if args.yes:
+        confirmed = "--yes"
+    else:
+        if not sys.stdin.isatty():
+            raise AdapterError(
+                "a run adds test documents to the assistant; add --yes to confirm that "
+                f"{caps.name} is a test space"
+            )
+        out.write(
+            f"This adds test documents to {caps.name} and removes them at the end.\n"
+            "Use a test space, not one other people rely on. Continue? [y/N] "
+        )
+        out.flush()
+        if sys.stdin.readline().strip().lower() not in ("y", "yes"):
+            out.write("Stopped before changing anything.\n")
+            return 0
+        confirmed = "typed yes"
+    run_id = secrets.token_hex(4)
+    seed = args.seed if args.seed is not None else int(run_id, 16) % 100_000
+    transcript_path, report_path = _paths(args.out, run_id)
+    settings = Settings(run_id, seed, dt.date.today().isoformat(), confirmed=confirmed)
+    out.write(
+        f"Testing {caps.name}: run {run_id}, seed {seed}. "
+        f"This takes about {_minutes(caps, settings)} minutes.\n"
+    )
+    verbs = {"add": "added", "remove": "removed", "replace": "changed"}
+
+    def progress(e: dict[str, object]) -> None:
+        if e.get("type") != "action":
+            return
+        t = float(str(e.get("t", 0.0)))
+        line = f"  {clock(t):>5}  {verbs.get(str(e.get('action')), str(e.get('action')))} "
+        line += f"{e.get('check')}"
+        if e.get("error"):
+            line += f": {e.get('error')}"
+        out.write(line + "\n")
+        out.flush()
+
+    clock_ = RealClock()
+    with Transcript(transcript_path) as transcript:
+        runner = Runner(adapter, clock_, transcript, settings, on_event=progress)
+        try:
+            runner.run()
+        except KeyboardInterrupt:
+            out.write(f"Stopped. Cleanup ran; the transcript is {transcript_path}.\n")
+            return STOPPED
+    view = build_view(read(transcript_path))
+    total = float(view.events[-1].get("t", 0.0))
+    first = f"Real clock: {secs(total)} of run time.\n"
+    more = []
+    if (view.cleanup or {}).get("left") or (view.cleanup or {}).get("error"):
+        more.append(
+            (
+                f"tracer cleanup {args.adapter} {run_id} --url {args.url}",
+                "remove what this run left behind",
+            )
+        )
+    return _finish(view, (transcript_path, report_path), args, out, first, more)
+
+
+def cmd_doctor(args: argparse.Namespace, out: TextIO) -> int:
+    st = Style(out)
+    adapter = _connect(args)
+    checkup = getattr(adapter, "checkup", None)
+    caps = adapter.capabilities()
+    lines: list[tuple[bool | None, str]] = (
+        checkup() if callable(checkup) else [(True, f"Connected to {caps.name}.")]
+    )
+    for ok, text in lines:
+        state = "passed" if ok else "failed" if ok is False else "review"
+        out.write(f"  {st.state(state, MARK[state].split()[0])} {text}\n")
+    _about(caps, out)
+    if any(ok is False for ok, _ in lines):
+        out.write("Not ready: fix the lines marked ■ first.\n")
+        return ERROR
+    out.write("Ready to run.\n")
+    return 0
+
+
+def cmd_cleanup(args: argparse.Namespace, out: TextIO) -> int:
+    adapter = _connect(args)
+    name = adapter.capabilities().name
+    left = adapter.cleanup(args.run)
+    if left:
+        out.write(f"Could not remove everything from run {args.run}:\n")
+        out.writelines(f"  {x}\n" for x in left)
+        return ERROR
+    out.write(f"Nothing from run {args.run} is left in {name}.\n")
+    return 0
+
+
+def cmd_compare(args: argparse.Namespace, out: TextIO) -> int:
+    st = Style(out)
+    pa, pb = _find_transcript(args.a, args.dir), _find_transcript(args.b, args.dir)
+    va, vb = build_view(read(pa)), build_view(read(pb))
+    page = render_compare(va, vb, (pa.name, pb.name))
+    dest = (
+        Path(args.out) if args.out else pb.parent / f"tracer-compare-{va.run_id}-{vb.run_id}.html"
+    )
+    dest.write_text(page, encoding="utf-8")
+    ps = compare_pairs(va, vb)
+    la, lb = compare_labels(va, vb)
+    width = max(len(p.name) for p in ps) + 2
+    out.write(f"  {'':<{width}}{la:<16}{lb:<16}change\n")
+    for p in ps:
+        sa = LABEL[p.a.state] if p.a else "-"
+        sb = LABEL[p.b.state] if p.b else "-"
+        state, word = CHANGE[p.change]
+        out.write(
+            f"  {p.name:<{width}}{sa:<16}{sb:<16}{st.state(state, word) if state else word}\n"
+        )
+    vclass, badge, head = compare_headline(ps, lb)
+    out.write(f"Compare page: {dest}\n")
+    out.write(st.bold(st.state(vclass, f"{badge}.")) + f" {head}\n")
+    return 1 if compare_worse(va, vb) else 0
 
 
 def _find_transcript(ref: str, directory: str) -> Path:
@@ -310,6 +516,22 @@ def build_parser() -> argparse.ArgumentParser:
             help="'failed': exit 0 on needs review and not tested, for CI (default: review)",
         )
 
+    def connection(p: argparse.ArgumentParser) -> None:
+        p.add_argument("adapter", help=f"the assistant's adapter ({', '.join(available())})")
+        p.add_argument("--url", required=True, help="the assistant's address")
+        p.add_argument("--model", help="the model to ask, where the assistant has several")
+        p.add_argument(
+            "--standin-log",
+            metavar="FILE",
+            help="the stand-in model server's log, to record what the model was given",
+        )
+        p.add_argument(
+            "--set",
+            action="append",
+            metavar="KEY=VALUE",
+            help="an adapter setting, such as timeout=120 (repeatable)",
+        )
+
     d = sub.add_parser("demo", help="run every check on a built-in sample, on a simulated clock")
     d.add_argument(
         "--careful", action="store_true", help="the sample that removes documents correctly"
@@ -317,6 +539,30 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--seed", type=int, default=41, help="the same seed plants the same facts")
     d.add_argument("--out", default=".", help="folder for the report and transcript")
     outputs(d)
+
+    run = sub.add_parser(
+        "run",
+        help="run every check on a real assistant (adds and removes test documents)",
+        epilog=f"The token is read from ${TOKEN_VAR}, never from the command line.",
+    )
+    connection(run)
+    run.add_argument("--yes", action="store_true", help="confirm that the target is a test space")
+    run.add_argument("--seed", type=int, help="the same seed plants the same facts")
+    run.add_argument("--out", default=".", help="folder for the report and transcript")
+    outputs(run)
+
+    doc = sub.add_parser("doctor", help="check the connection before a run (changes nothing)")
+    connection(doc)
+
+    cl = sub.add_parser("cleanup", help="remove what a run left behind, by its run id")
+    connection(cl)
+    cl.add_argument("run", help="the run id")
+
+    cmp_ = sub.add_parser("compare", help="two runs side by side, such as two versions")
+    cmp_.add_argument("a", help="the earlier run: a transcript file or run id")
+    cmp_.add_argument("b", help="the later run: a transcript file or run id")
+    cmp_.add_argument("--out", help="compare page (default: next to the later transcript)")
+    cmp_.add_argument("--dir", default=".", help="where to look for run ids' transcripts")
 
     r = sub.add_parser("report", help="the HTML report again, from a transcript")
     r.add_argument("transcript", help="a transcript file, or a run id")
@@ -335,6 +581,17 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+COMMANDS = {
+    "demo": cmd_demo,
+    "run": cmd_run,
+    "doctor": cmd_doctor,
+    "cleanup": cmd_cleanup,
+    "compare": cmd_compare,
+    "report": cmd_report,
+    "show": cmd_show,
+}
+
+
 def main(argv: list[str] | None = None, out: TextIO | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     out = out or sys.stdout
@@ -344,18 +601,15 @@ def main(argv: list[str] | None = None, out: TextIO | None = None) -> int:
     if argv[0] == "standin":
         return standin.main(argv[1:])
     args = build_parser().parse_args(argv)
+    command = COMMANDS.get(str(args.command))
+    if command is None:
+        out.write(HELP)
+        return 0
     try:
-        if args.command == "demo":
-            return cmd_demo(args, out)
-        if args.command == "report":
-            return cmd_report(args, out)
-        if args.command == "show":
-            return cmd_show(args, out)
-    except (FileNotFoundError, FileExistsError, ValueError) as exc:
+        return command(args, out)
+    except (AdapterError, FileNotFoundError, FileExistsError, ValueError) as exc:
         sys.stderr.write(f"tracer: {exc}\n")
         return ERROR
-    out.write(HELP)
-    return 0
 
 
 if __name__ == "__main__":

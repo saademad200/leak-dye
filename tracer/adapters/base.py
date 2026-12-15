@@ -7,6 +7,7 @@ the runner records the message and the scorer treats the step as not done.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -30,6 +31,9 @@ class Capabilities:
     model_input: bool = False  # whether replies carry the text the model was given
     # Why a path the kit knows is missing, by check id. Shown in the report as "not offered".
     not_offered: dict[str, str] = field(default_factory=dict)
+    # Checks the assistant offers but this adapter can't run yet, by check id, with the reason.
+    # Shown as "not tested": the gap is the kit's, not the assistant's.
+    untested: dict[str, str] = field(default_factory=dict)
     note: str = ""  # one sentence about the assistant, for run details
 
 
@@ -63,3 +67,19 @@ class Adapter(Protocol):
     def cleanup(self, run_id: str) -> list[str]:
         """Remove everything tagged with `run_id`; return what could not be removed."""
         ...
+
+
+@dataclass(frozen=True)
+class Target:
+    """Where and how to reach the assistant. Built by the command line from its flags and the
+    environment; never written to the transcript (the token least of all)."""
+
+    url: str
+    model: str | None = None
+    token: str | None = field(default=None, repr=False)
+    standin_log: str | None = None  # the stand-in model server's log, if the assistant uses it
+    options: dict[str, str] = field(default_factory=dict)  # adapter-specific `--set key=value`
+
+
+# An adapter package exposes one of these under the `tracer.adapters` entry-point group.
+AdapterFactory = Callable[[Target], Adapter]

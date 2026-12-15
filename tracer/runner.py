@@ -41,6 +41,7 @@ class Settings:
     before_at: tuple[float, ...] = (6.0, 15.0)
     new_add_s: float = 5.0
     no_answer_s: float = 14.0
+    confirmed: str = ""  # how the person confirmed a real target is a test space
 
 
 def after_times(deadline_s: float) -> list[float]:
@@ -238,17 +239,26 @@ class Runner:
         run += [f"replace:{p}" for p in caps.change_paths]
         run += ["new", "no_answer"]
         skip: dict[str, tuple[str, bool]] = {}
-        if caps.people < 2 or not caps.per_document_access:
+        # The runner has no Access check yet, so it is always skipped, with the most useful reason.
+        if caps.people < 2:
             skip["access"] = (
-                "This assistant has a single user, so there is no one to restrict it from."
-                if caps.people < 2
-                else "This assistant has no per-document access.",
+                "This assistant has a single user, so there is no one to restrict it from.",
+                True,
+            )
+        elif not caps.per_document_access:
+            skip["access"] = ("This assistant has no per-document access.", True)
+        else:
+            skip["access"] = (
+                caps.untested.get("access", "The kit can't run this check yet."),
                 True,
             )
         for c in CATALOG:
             if c.group == "removal" and c.id not in run:
-                why = caps.not_offered.get(c.id, "This assistant does not offer it.")
-                skip[c.id] = (why, False)
+                if c.id in caps.untested:
+                    skip[c.id] = (caps.untested[c.id], True)
+                else:
+                    why = caps.not_offered.get(c.id, "This assistant does not offer it.")
+                    skip[c.id] = (why, False)
         return run, skip
 
     def run(self) -> None:
@@ -272,6 +282,7 @@ class Runner:
             model_input=caps.model_input,
             sources=caps.sources,
             conversations=caps.conversations,
+            **({"confirmed": s.confirmed} if s.confirmed else {}),
         )
         checks, skips = self.plan(caps)
         for check, (reason, offered) in skips.items():

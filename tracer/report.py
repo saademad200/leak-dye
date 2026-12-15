@@ -393,7 +393,7 @@ def what_seen(c: CheckView, r: RoundView) -> str:
     return out + "."
 
 
-def track(view: View, c: CheckView, big: bool) -> str:
+def track(view: View, c: CheckView, big: bool, interactive: bool = True) -> str:
     ax = view.axis
     parts = ['<span class="lim"></span>', '<span class="chg"></span>', '<span class="dl"></span>']
     after = [r.t for r in c.rounds if r.t > 0 and r.count("v")]
@@ -402,6 +402,9 @@ def track(view: View, c: CheckView, big: bool) -> str:
         parts.append(f'<span class="wash" style="left:{ax.pct(0)};width:{w:.2f}%"></span>')
     for i, r in enumerate(c.rounds):
         label = f"{when(c, r.t)}, {phase(view, r.t)}: {what_seen(c, r)}"
+        if not interactive:
+            parts.append(f'<span class="dot {dot_kind(r)}" style="left:{ax.pct(r.t)}"></span>')
+            continue
         tab = "" if big else ' tabindex="-1"'
         parts.append(
             f'<button type="button" class="dot {dot_kind(r)}" style="left:{ax.pct(r.t)}" '
@@ -412,9 +415,10 @@ def track(view: View, c: CheckView, big: bool) -> str:
     return f'<div class="{cls}"{hidden}>{"".join(parts)}</div>'
 
 
-def axis_html(view: View, change_word: str, compact: bool = False) -> str:
+def axis_html(view: View, change_word: str, compact: bool = False, start: bool = True) -> str:
     ax = view.axis
-    ticks = [(ax.lo, f"&minus;{int(-ax.lo)} s", "tick start"), (0.0, change_word, "key")]
+    ticks = [(ax.lo, f"&minus;{int(-ax.lo)} s", "tick start")] if start else []
+    ticks.append((0.0, change_word, "key"))
     t = 30.0
     while t < ax.hi:
         if not compact or t == 60.0:

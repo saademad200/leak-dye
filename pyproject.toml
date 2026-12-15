@@ -9,6 +9,9 @@ dependencies = []
 [project.scripts]
 tracer = "tracer.cli:main"
 
+[project.entry-points."tracer.adapters"]
+openwebui = "tracer.adapters.openwebui:connect"
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"

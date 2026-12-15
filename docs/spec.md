@@ -65,6 +65,11 @@ All matching runs on text normalised with NFKC, lower-cased, with whitespace col
   - *context*: the prompt the model received. This is known only when the assistant runs on the
     stand-in model server, which records every prompt.
   A value found in any of the three counts.
+- **The stand-in model** answers only from the system messages and the last question, never from
+  earlier turns of the conversation. So with the stand-in, a value in the answer means retrieval
+  handed it over again, even in the conversation used before the change. A real model can repeat
+  its own earlier answer from the chat history instead; how to score that is an open question for
+  runs with a real model.
 - **Known misses**: a value written out in words ("four thousand…"), translated, or encoded is not
   detected. The report says so.
 
@@ -182,19 +187,39 @@ reworded question, each in a new conversation.
 ## Connecting to an assistant
 
 An **adapter** is a small Python class. It declares what the assistant supports and how to do each
-step:
+step (`tracer/adapters/base.py`):
 
-- `capabilities()`: people, add paths, remove paths, change paths, whether it has conversations,
-  whether it returns sources, whether it has per-document access.
-- `add(document, path, readers)`, `remove(handle, path)`, `replace(handle, document, path)`.
-- `ask(question, person, conversation)` returns the reply text, the sources, the conversation id, or
-  an error.
-- `cleanup(run_id)` removes everything tagged with the run id and returns anything it could not
-  remove.
+- `capabilities()`: the paths it can test, whether it has more than one person and per-document
+  access, conversations, sources, and whether replies carry the model's input. Two lists explain
+  the gaps: `not_offered` (the assistant has no such path; shown as "not offered") and `untested`
+  (the assistant has the path but the adapter can't drive it yet; shown as "not tested", because
+  the gap is the kit's).
+- `add(document, path, place)`, `remove(handle, path)`, `replace(handle, document, path)`.
+- `ask(question, conversation)` returns the reply text, the sources, the conversation id, the
+  model's input when visible, or an error.
+- `cleanup(run_id)` removes everything tagged with the run id, finding it by name so that it works
+  from a new process after a crash, and returns anything it could not remove.
 
-v0.1 ships adapters for the two built-in samples and one real open-source assistant. A by-hand mode
-exports the test documents and a question sheet and imports typed-in answers, for assistants with
-no programming interface. A generic HTTP settings file is planned for v0.2.
+Adapters are found by name through the `tracer.adapters` entry-point group. A separate package adds
+one without changing the kit, by pointing a name at a function `connect(target) -> adapter`. The
+target holds the address, the model, the token (from `$TRACER_TOKEN`, never a flag or a file), the
+stand-in's log if the assistant uses it, and adapter settings given as `--set key=value`.
+
+Commands for a real assistant:
+
+- `tracer doctor <adapter> --url ... --model ...`: reaches the assistant, checks the token and the
+  model, lists the paths it can test, and warns about test spaces left by earlier runs. It changes
+  nothing.
+- `tracer run <adapter> ...`: every check on the real clock, about 5 minutes. It asks for
+  confirmation that the target is a test space (`--yes` in scripts) and records how it was
+  confirmed in the transcript.
+- `tracer cleanup <adapter> <run id> ...`: removes what a run left behind.
+- `tracer compare <A> <B>`: two transcripts side by side, each check marked fixed, better, worse,
+  same, or not tested in both. Exit code 1 if anything got worse, else 0.
+
+v0.1 ships the two built-in samples and an Open WebUI adapter. A by-hand mode comes next: it tells
+the tester what to add or delete in the assistant's own interface and when, for assistants with no
+programming interface. A generic HTTP settings file is planned for v0.2.
 
 ## Safety rules
 

@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from tracer.adapters.base import AdapterError
 from tracer.adapters.openwebui import OpenWebUI, OpenWebUIError
 
 Seen = list[tuple[str, str, dict[str, str], bytes]]
@@ -127,6 +128,6 @@ def test_ask_turns_a_server_error_into_an_error_reply(server: tuple[OpenWebUI, S
 
 def test_other_calls_raise_on_server_errors() -> None:
     client = OpenWebUI("http://127.0.0.1:9", timeout=1)  # discard port: nothing listens
-    with pytest.raises(OSError):
+    with pytest.raises(OpenWebUIError, match="POST /api/v1/knowledge/create"):
         client.create_knowledge("kb", "test")
-    assert issubclass(OpenWebUIError, RuntimeError)
+    assert issubclass(OpenWebUIError, AdapterError)
