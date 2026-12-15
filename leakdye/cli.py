@@ -29,6 +29,7 @@ from .compare import labels as compare_labels
 from .compare import pairs as compare_pairs
 from .compare import worse as compare_worse
 from .report import (
+    EXIT,
     LABEL,
     SEVERITY,
     CheckView,
@@ -46,7 +47,6 @@ from .runner import Runner, Settings
 from .samples import PROFILES, SampleAssistant
 from .transcript import Transcript, read
 
-EXIT = {"passes": 0, "fails": 1, "needs review": 2, "not tested": 3}
 ERROR, STOPPED = 4, 130
 TOKEN_VAR = "LEAKDYE_TOKEN"
 
