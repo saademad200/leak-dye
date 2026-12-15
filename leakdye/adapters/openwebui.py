@@ -134,6 +134,18 @@ class OpenWebUI:
         items = out.get("items", []) if isinstance(out, dict) else out or []
         return [dict(i) for i in items]
 
+    def knowledge_bases(self) -> list[dict[str, Any]]:
+        """Every knowledge base the account can see (Open WebUI pages them 30 at a time)."""
+        found: list[dict[str, Any]] = []
+        for page in range(1, 200):
+            out = self._request("GET", f"/api/v1/knowledge/?page={page}")
+            items = out.get("items", []) if isinstance(out, dict) else out or []
+            found.extend(dict(i) for i in items)
+            total = out.get("total") if isinstance(out, dict) else None
+            if not items or total is None or len(found) >= int(total):
+                break
+        return found
+
     def delete_knowledge(self, knowledge_id: str) -> None:
         self._request("DELETE", f"/api/v1/knowledge/{knowledge_id}/delete")
 
@@ -329,6 +341,11 @@ class OpenWebUIAdapter:
         self._folders.clear()
         self._docs.clear()
         return left
+
+    def inventory(self) -> list[str]:
+        """Every knowledge base and file the account can see, by id and never by content."""
+        kbs = [f"knowledge base {kb['id']}" for kb in self.client.knowledge_bases()]
+        return kbs + [f"file {f['id']}" for f in self.client.files()]
 
     # -- questions ------------------------------------------------------------------------------
 

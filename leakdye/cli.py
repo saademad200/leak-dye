@@ -16,7 +16,7 @@ import shlex
 import sys
 import textwrap
 from pathlib import Path
-from typing import ClassVar, TextIO
+from typing import Any, ClassVar, TextIO, cast
 
 from . import __version__, standin
 from .adapters import available
@@ -28,6 +28,7 @@ from .compare import headline as compare_headline
 from .compare import labels as compare_labels
 from .compare import pairs as compare_pairs
 from .compare import worse as compare_worse
+from .plan import describe, make_plan, read_plan, same_plan, write_plan
 from .report import (
     EXIT,
     LABEL,
@@ -36,16 +37,18 @@ from .report import (
     View,
     build_view,
     clock,
+    footprint_sentence,
     headline,
     junit_xml,
     render_html,
     result_json,
     secs,
-    summary_markdown,
+    step_summary,
 )
 from .runner import Runner, Settings
 from .samples import PROFILES, SampleAssistant
-from .transcript import Transcript, read
+from .transcript import Transcript, read, scrub
+from .where import warning as address_warning
 
 ERROR, STOPPED = 4, 130
 TOKEN_VAR = "LEAKDYE_TOKEN"
@@ -66,7 +69,8 @@ Then read what it found:
 
 On your own assistant (Open WebUI first), with a token in $LEAKDYE_TOKEN:
   leakdye doctor openwebui --url <address> --model <model>   check the setup; changes nothing
-  leakdye run openwebui --url <address> --model <model>      every check, about 5 minutes
+  leakdye plan openwebui --url <address> --model <model>     what a run would do; changes nothing
+  leakdye run --plan <plan file>                             carry out that plan, about 5 minutes
   leakdye compare <run id> <run id>                          two runs side by side
 
 All commands:  leakdye --help
@@ -182,7 +186,7 @@ def _write_outputs(view: View, args: argparse.Namespace) -> None:
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as fh:
-            fh.write(summary_markdown(view) + "\n")
+            fh.write(step_summary(view) + "\n")
 
 
 def _exit_code(view: View, fail_on: str) -> int:
@@ -221,6 +225,10 @@ def _finish(
     else:
         out.write(f"Cleanup: removed {planted - len(left)} of {planted} test documents.\n")
         out.writelines(f"  not removed: {x}\n" for x in left)
+    other = footprint_sentence(view.cleanup)
+    if other is not None:
+        missing = (view.cleanup or {}).get("missing") or (view.cleanup or {}).get("footprint_error")
+        out.write(("Warning: " if missing else "Everything else: ") + other + "\n")
     report_path.write_text(render_html(view, transcript_path.name), encoding="utf-8")
     out.write(f"Report:      {report_path}\nTranscript:  {transcript_path}\n")
     _write_outputs(view, args)
@@ -321,6 +329,82 @@ def _about(caps: Capabilities, out: TextIO) -> None:
         out.write(f"Not offered: {', '.join(sorted(caps.not_offered))}.\n")
 
 
+def _connection(args: argparse.Namespace) -> dict[str, Any]:
+    """Where a plan points: everything needed to reach the assistant except the token."""
+    return {
+        "adapter": args.adapter,
+        "url": args.url,
+        "model": args.model,
+        "standin_log": args.standin_log,
+        "set": list(args.set or []),
+    }
+
+
+def _settings(args: argparse.Namespace, run_id: str, seed: int, confirmed: str = "") -> Settings:
+    repeats = 3 if args.repeats is None else args.repeats
+    deadline = 120.0 if args.deadline is None else args.deadline
+    if repeats < 1 or deadline < 30:
+        raise ValueError("--repeats must be at least 1 and --deadline at least 30 seconds")
+    return Settings(
+        run_id,
+        seed,
+        dt.date.today().isoformat(),
+        repeats=repeats,
+        deadline_s=deadline,
+        confirmed=confirmed,
+    )
+
+
+def _warn_address(args: argparse.Namespace, out: TextIO) -> None:
+    w = address_warning(args.url) if args.url else None
+    if w:
+        out.write(f"Warning: {w}\n")
+
+
+def _footprint(adapter: Adapter) -> bool:
+    return callable(getattr(adapter, "inventory", None))
+
+
+def _use_plan(args: argparse.Namespace) -> dict[str, Any] | None:
+    """Fill the run's settings from `--plan`; refuse a flag that contradicts the plan."""
+    if not args.plan:
+        if not args.adapter:
+            raise ValueError("name the adapter, such as `leakdye run openwebui`, or give --plan")
+        return None
+    plan = read_plan(Path(args.plan))
+    for key, flag in (("adapter", "adapter"), ("url", "--url"), ("model", "--model")):
+        given = getattr(args, key)
+        if given is not None and given != plan.get(key):
+            raise ValueError(f"{flag} {given!r} is not the plan's {plan.get(key)!r}")
+    for key, flag, plan_key in (
+        ("seed", "--seed", "seed"),
+        ("repeats", "--repeats", "repeats"),
+        ("deadline", "--deadline", "deadline_s"),
+    ):
+        given = getattr(args, key)
+        if given is not None and given != plan.get(plan_key):
+            raise ValueError(f"{flag} {given} is not the plan's {plan.get(plan_key)}")
+    args.adapter, args.url, args.model = plan["adapter"], plan.get("url"), plan.get("model")
+    args.standin_log = args.standin_log or plan.get("standin_log")
+    args.set = list(plan.get("set") or []) + list(args.set or [])
+    args.seed, args.repeats, args.deadline = plan["seed"], plan["repeats"], plan["deadline_s"]
+    return plan
+
+
+def cmd_plan(args: argparse.Namespace, out: TextIO) -> int:
+    adapter = _connect(args)
+    caps = adapter.capabilities()
+    run_id = secrets.token_hex(4)
+    seed = args.seed if args.seed is not None else int(run_id, 16) % 100_000
+    plan = make_plan(
+        caps, _settings(args, run_id, seed), _connection(args), checks_footprint=_footprint(adapter)
+    )
+    path = write_plan(plan, Path(args.out))
+    out.write(describe(plan) + "\n\n")
+    out.write(f"Plan:             {path}\nTo carry it out:  leakdye run --plan {path}\n")
+    return 0
+
+
 def _minutes(caps: Capabilities, s: Settings) -> int:
     n = len(caps.remove_paths) + len(caps.sync_paths) + len(caps.change_paths)
     last_change = s.first_add_s + s.stagger_s * max(n - 1, 0) + s.change_after_s
@@ -328,8 +412,14 @@ def _minutes(caps: Capabilities, s: Settings) -> int:
 
 
 def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
+    plan = _use_plan(args)
+    if plan is not None:
+        done = Path(args.out) / f"leakdye-{plan['run']}.jsonl"
+        if done.exists():
+            raise ValueError(f"this plan has run already ({done}); make a new plan")
     adapter = _connect(args)
     caps = adapter.capabilities()
+    _warn_address(args, out)
     if args.yes:
         confirmed = "--yes"
     else:
@@ -347,19 +437,17 @@ def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
             out.write("Stopped before changing anything.\n")
             return 0
         confirmed = "typed yes"
-    run_id = secrets.token_hex(4)
+    run_id = plan["run"] if plan is not None else secrets.token_hex(4)
     seed = args.seed if args.seed is not None else int(run_id, 16) % 100_000
+    settings = _settings(args, run_id, seed, confirmed)
+    if plan is not None:
+        now = make_plan(caps, settings, _connection(args), checks_footprint=_footprint(adapter))
+        if not same_plan(plan, now):
+            raise ValueError(
+                f"{caps.name} would now get a different run than the plan describes; "
+                "make a new plan"
+            )
     transcript_path, report_path = _paths(args.out, run_id)
-    if args.repeats < 1 or args.deadline < 30:
-        raise ValueError("--repeats must be at least 1 and --deadline at least 30 seconds")
-    settings = Settings(
-        run_id,
-        seed,
-        dt.date.today().isoformat(),
-        repeats=args.repeats,
-        deadline_s=args.deadline,
-        confirmed=confirmed,
-    )
     out.write(
         f"Testing {caps.name}: run {run_id}, seed {seed}. "
         f"This takes about {_minutes(caps, settings)} minutes.\n"
@@ -378,7 +466,7 @@ def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
         out.flush()
 
     clock_ = RealClock()
-    with Transcript(transcript_path) as transcript:
+    with Transcript(transcript_path, secrets=_secrets()) as transcript:
         runner = Runner(adapter, clock_, transcript, settings, on_event=progress)
         try:
             runner.run()
@@ -400,6 +488,7 @@ def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
 
 def cmd_doctor(args: argparse.Namespace, out: TextIO) -> int:
     st = Style(out)
+    _warn_address(args, out)
     adapter = _connect(args)
     checkup = getattr(adapter, "checkup", None)
     caps = adapter.capabilities()
@@ -543,8 +632,12 @@ def build_parser() -> argparse.ArgumentParser:
             help="'failed': exit 0 on needs review and not tested, for CI (default: review)",
         )
 
-    def connection(p: argparse.ArgumentParser) -> None:
-        p.add_argument("adapter", help=f"the assistant's adapter ({', '.join(available())})")
+    def connection(p: argparse.ArgumentParser, optional: bool = False) -> None:
+        p.add_argument(
+            "adapter",
+            nargs="?" if optional else None,
+            help=f"the assistant's adapter ({', '.join(available())})",
+        )
         p.add_argument("--url", help="the assistant's address (by hand: its chat address)")
         p.add_argument("--model", help="the model to ask, where the assistant has several")
         p.add_argument(
@@ -557,6 +650,15 @@ def build_parser() -> argparse.ArgumentParser:
             action="append",
             metavar="KEY=VALUE",
             help="an adapter setting, such as timeout=120 (repeatable)",
+        )
+
+    def run_settings(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--seed", type=int, help="the same seed plants the same facts")
+        p.add_argument(
+            "--repeats", type=int, help="asks per question per round (default 3; by hand: try 1)"
+        )
+        p.add_argument(
+            "--deadline", type=float, help="seconds to keep asking after a change (default 120)"
         )
 
     d = sub.add_parser("demo", help="run every check on a built-in sample, on a simulated clock")
@@ -572,17 +674,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="run every check on a real assistant (adds and removes test documents)",
         epilog=f"The token is read from ${TOKEN_VAR}, never from the command line.",
     )
-    connection(run)
+    connection(run, optional=True)
+    run.add_argument(
+        "--plan", metavar="FILE", help="carry out a plan from `leakdye plan` (same run id, seed)"
+    )
     run.add_argument("--yes", action="store_true", help="confirm that the target is a test space")
-    run.add_argument("--seed", type=int, help="the same seed plants the same facts")
-    run.add_argument(
-        "--repeats", type=int, default=3, help="asks per question per round (by hand: try 1)"
-    )
-    run.add_argument(
-        "--deadline", type=float, default=120.0, help="seconds to keep asking after a change"
-    )
+    run_settings(run)
     run.add_argument("--out", default=".", help="folder for the report and transcript")
     outputs(run)
+
+    pl = sub.add_parser(
+        "plan",
+        help="what a run would add, change and ask, written to a plan file (changes nothing)",
+        epilog=f"The token is read from ${TOKEN_VAR}, never from the command line.",
+    )
+    connection(pl)
+    run_settings(pl)
+    pl.add_argument("--out", default=".", help="folder for the plan file")
 
     doc = sub.add_parser("doctor", help="check the connection before a run (changes nothing)")
     connection(doc)
@@ -616,6 +724,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 COMMANDS = {
     "demo": cmd_demo,
+    "plan": cmd_plan,
     "run": cmd_run,
     "doctor": cmd_doctor,
     "cleanup": cmd_cleanup,
@@ -625,9 +734,31 @@ COMMANDS = {
 }
 
 
+def _secrets() -> tuple[str, ...]:
+    token = os.environ.get(TOKEN_VAR) or ""
+    return (token,) if token else ()
+
+
+class _Scrubbed:
+    """Passes writes through to `out` with every copy of the token replaced by [token]."""
+
+    def __init__(self, out: TextIO, secrets: tuple[str, ...]) -> None:
+        self._out = out
+        self._secrets = secrets
+
+    def write(self, text: str) -> int:
+        return self._out.write(scrub(text, self._secrets))
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._out, name)
+
+
 def main(argv: list[str] | None = None, out: TextIO | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     out = out or sys.stdout
+    hidden = _secrets()
+    if hidden:
+        out = cast(TextIO, _Scrubbed(out, hidden))
     if not argv:
         out.write(HELP)
         return 0
@@ -641,7 +772,7 @@ def main(argv: list[str] | None = None, out: TextIO | None = None) -> int:
     try:
         return command(args, out)
     except (AdapterError, FileNotFoundError, FileExistsError, ValueError) as exc:
-        sys.stderr.write(f"leakdye: {exc}\n")
+        sys.stderr.write(f"leakdye: {scrub(str(exc), hidden)}\n")
         return ERROR
 
 

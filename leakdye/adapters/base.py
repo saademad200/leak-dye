@@ -71,6 +71,10 @@ class Adapter(Protocol):
         """Remove everything tagged with `run_id`; return what could not be removed."""
         ...
 
+    # Optional: `inventory(self) -> list[str]`, stable ids of everything the account can see that
+    # a run could delete (knowledge bases, files). When an adapter has it, the runner lists them
+    # before the run and after cleanup, and records any that went missing.
+
 
 @dataclass(frozen=True)
 class Target:

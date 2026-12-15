@@ -279,9 +279,17 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="leakdye standin", description=__doc__.split("\n\n")[0])
     ap.add_argument("--port", type=int, default=8801)
     ap.add_argument("--log", type=Path, help="append every request to this JSON-lines file")
+    ap.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="address to listen on (default 127.0.0.1, this machine only); another address, "
+        "such as a container network's gateway, lets others on that network reach it",
+    )
     args = ap.parse_args(argv)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(Recorder(args.log)))
-    print(f"stand-in model listening on http://127.0.0.1:{args.port}/v1 (model id {MODEL_ID})")
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(Recorder(args.log)))
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"warning: listening on {args.host}; anyone who can reach it can use the stand-in")
+    print(f"stand-in model listening on http://{args.host}:{args.port}/v1 (model id {MODEL_ID})")
     with contextlib.suppress(KeyboardInterrupt):
         server.serve_forever()
     return 0

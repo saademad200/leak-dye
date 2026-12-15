@@ -76,6 +76,11 @@ class FakeOpenWebUI(OpenWebUI):
             kb = self._id("kb")
             self.kbs[kb] = str(body and body["name"])
             return {"id": kb}
+        if route == "/api/v1/knowledge/" and method == "GET":
+            found = re.search(r"page=(\d+)", path)
+            page = int(found.group(1)) if found else 1
+            every = [{"id": k, "name": n} for k, n in self.kbs.items()]
+            return {"items": every[(page - 1) * 30 : page * 30], "total": len(every)}
         if route == "/api/v1/knowledge/search":
             q = path.split("query=", 1)[1]
             return {"items": [{"id": k, "name": n} for k, n in self.kbs.items() if q in n]}

@@ -7,11 +7,15 @@ two identical runs give identical files. Tokens and passwords are never passed i
 Event types: `run` (settings), `confirm`, `plant` (a test document and its fact), `action` (add,
 remove or replace, with its time and any error), `ask` (one question and what came back), `skip`
 (a check that could not run, with the reason), `cleanup`, `end`.
+
+A token never reaches the transcript: the command line passes it in only so that `write` can
+replace any copy of it (a server may quote a request back in an error) with `[token]`.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -20,6 +24,25 @@ FORMAT = "leakdye-transcript/1"
 FORMATS = (FORMAT, "tracer-transcript/1")
 
 Event = dict[str, Any]
+HIDDEN = "[token]"
+
+
+def scrub(value: Any, secrets: tuple[str, ...]) -> Any:
+    """`value` with every copy of each secret replaced by `[token]`, through lists and dicts."""
+    if not secrets:
+        return value
+    if isinstance(value, str):
+        for s in secrets:
+            if len(s) >= 8:
+                value = value.replace(s, HIDDEN)
+            else:  # too short to replace inside words without mangling them
+                value = re.sub(rf"(?<![\w-]){re.escape(s)}(?![\w-])", HIDDEN, value)
+        return value
+    if isinstance(value, dict):
+        return {k: scrub(v, secrets) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [scrub(v, secrets) for v in value]
+    return value
 
 
 class Transcript:
@@ -27,16 +50,19 @@ class Transcript:
     crash loses nothing that was already done. An existing file is never appended to: it is an
     error unless `overwrite` is set (the demo, whose run ids repeat)."""
 
-    def __init__(self, path: Path | None = None, overwrite: bool = False) -> None:
+    def __init__(
+        self, path: Path | None = None, overwrite: bool = False, secrets: tuple[str, ...] = ()
+    ) -> None:
         self.events: list[Event] = []
         self.path = path
+        self._secrets = tuple(s for s in secrets if s)
         self._fh: TextIO | None = None
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             self._fh = path.open("w" if overwrite else "x", encoding="utf-8")
 
     def write(self, kind: str, **fields: Any) -> Event:
-        event: Event = {"type": kind, **fields}
+        event: Event = scrub({"type": kind, **fields}, self._secrets)
         self.events.append(event)
         if self._fh is not None:
             self._fh.write(dumps(event) + "\n")

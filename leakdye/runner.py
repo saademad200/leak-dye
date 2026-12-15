@@ -264,11 +264,23 @@ class Runner:
                     skip[c.id] = (why, False)
         return run, skip
 
+    def _inventory(self) -> tuple[set[str] | None, str | None]:
+        """What the account can see, if the adapter can list it: (ids, error)."""
+        inventory = getattr(self.adapter, "inventory", None)
+        if not callable(inventory):
+            return None, None
+        try:
+            return set(inventory()), None
+        except AdapterError as exc:
+            return None, str(exc)
+
     def run(self) -> None:
         caps = self.adapter.capabilities()
         s = self.settings
         self._facts = FactMaker(s.seed)
         number = 0
+        # Taken before anything is added, to check afterwards that the run removed only its own.
+        before, before_error = self._inventory()
         self._write(
             "run",
             format=FORMAT,
@@ -324,7 +336,18 @@ class Runner:
             except AdapterError as exc:
                 error = str(exc)
             planted = len(self._planted)
-            self._write("cleanup", t=self._now(), planted=planted, left=left, error=error)
+            footprint: dict[str, object] = {}
+            if before is not None:
+                after, after_error = self._inventory()
+                if after is None:
+                    footprint = {"footprint_error": after_error}
+                else:
+                    footprint = {"checked": len(before), "missing": sorted(before - after)}
+            elif before_error is not None:
+                footprint = {"footprint_error": before_error}
+            self._write(
+                "cleanup", t=self._now(), planted=planted, left=left, error=error, **footprint
+            )
             self._write("end", t=self._now(), interrupted=interrupted)
         if interrupted:
             raise KeyboardInterrupt

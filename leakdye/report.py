@@ -1098,8 +1098,41 @@ def summary_markdown(view: View) -> str:
     return "\n".join(lines)
 
 
+def footprint_sentence(cleanup: Event | None) -> str | None:
+    """Whether everything that was there before the run is still there, if the run checked."""
+    cl = cleanup or {}
+    if cl.get("footprint_error"):
+        return f"Could not check that everything else is still there: {cl['footprint_error']}"
+    if "checked" not in cl:
+        return None
+    n, missing = int(cl["checked"]), [str(x) for x in cl.get("missing") or []]
+    if not missing:
+        return f"All {n} items that were there before the run are still there."
+    return (
+        f"{len(missing)} of the {n} items that were there before the run are gone: "
+        f"{', '.join(missing)}. The kit removes only what it added; check who removed these."
+    )
+
+
+def step_summary(view: View) -> str:
+    """The summary for a CI job page: the verdict sentence first, then the summary table."""
+    word = VERDICT[view.verdict][1]
+    head, sub = headline(view)
+    sentence = f"**{word}.** {html.unescape(head)} {html.unescape(sub)}".rstrip()
+    title, rest = summary_markdown(view).split("\n", 1)
+    return f"{title}\n\n{sentence}\n{rest}"
+
+
 def result_data(view: View) -> dict[str, object]:
     run = view.run
+    extra: dict[str, object] = {}
+    cl = view.cleanup or {}
+    if "checked" in cl or cl.get("footprint_error"):
+        extra["footprint"] = {
+            "checked": cl.get("checked"),
+            "missing": cl.get("missing") or [],
+            "error": cl.get("footprint_error"),
+        }
     return {
         "kit": run.get("kit", "leak-dye"),
         "run": view.run_id,
@@ -1120,6 +1153,7 @@ def result_data(view: View) -> dict[str, object]:
             }
             for c in view.checks
         ],
+        **extra,
     }
 
 
@@ -1588,6 +1622,9 @@ def details(view: View) -> list[tuple[str, str]]:
                 + (f" Left behind: {esc(', '.join(map(str, left)))}." if left else ""),
             )
         )
+        other = footprint_sentence(view.cleanup)
+        if other is not None:
+            rows.append(("Everything else", esc(other)))
     return rows
 
 

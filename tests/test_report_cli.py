@@ -53,6 +53,7 @@ def test_ci_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         suite.get("tests") == "10" and suite.get("failures") == "1" and suite.get("skipped") == "5"
     )
     assert summary.read_text().startswith("### leak-dye: fails")
+    assert "\n\n**Fails.** Deleting a folder leaves its files answerable." in summary.read_text()
 
 
 def test_fail_on_failed_only_stops_on_a_fail(tmp_path: Path) -> None:
