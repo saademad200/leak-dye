@@ -1,4 +1,4 @@
-# tracer (working name)
+# leak-dye
 
 A test kit for AI assistants that answer from documents. It adds test documents holding invented
 figures, deletes or replaces them the way a person would, and checks every answer by plain text
@@ -16,7 +16,7 @@ deletion, while Delete the file and Replace by editing passed.](docs/img/report-
 Needs Python 3.10 or later (tested on 3.12) and nothing else. From this folder:
 
 ```console
-$ uv run tracer demo
+$ uv run leakdye demo
 Testing the built-in leaky sample, which has deliberate faults.
 Simulated clock: 4 min 14 s of run time in under a second. No model, no key.
 Planted 4 test documents with invented figures. Time limit 10 s, deadline 2 min.
@@ -34,18 +34,18 @@ Planted 4 test documents with invented figures. Time limit 10 s, deadline 2 min.
                   it; delete at the source and sync; replace by uploading
                   again
 Cleanup: removed 4 of 4 test documents.
-Report:      tracer-report-8253df78.html
-Transcript:  tracer-8253df78.jsonl
+Report:      leakdye-report-59df17a1.html
+Transcript:  leakdye-59df17a1.jsonl
 Fails. Deleting a folder leaves its files answerable.
 Next:
-  tracer show 8253df78 --check delete:folder   every question and answer for the failure
-  tracer demo --careful                        the same checks on the well-behaved sample
+  leakdye show 59df17a1 --check delete:folder   every question and answer for the failure
+  leakdye demo --careful                        the same checks on the well-behaved sample
 ```
 
 That output and the screenshot above come from a real run of the command. The leaky sample's fault
 is deliberate: it copies a bug that Open WebUI fixed in version 0.11.4
 ([issue 29636](https://github.com/open-webui/open-webui/issues/29636)), where deleting a knowledge
-folder left its files searchable. `tracer demo --careful` runs the same checks on a sample that
+folder left its files searchable. `leakdye demo --careful` runs the same checks on a sample that
 removes documents correctly, and passes.
 
 The report is one HTML file with no outside requests. Opening it shows the verdict and its cause,
@@ -59,11 +59,11 @@ A test kit should fail a version with a known bug and pass the version that fixe
 ([issue 29636](https://github.com/open-webui/open-webui/issues/29636)), fixed in 0.11.4. The kit
 ran against both, installed locally, with the same seed and settings:
 
-![tracer compare: Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse. In 0.11.3
+![leakdye compare: Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse. In 0.11.3
 the folder check failed, still answered 2 minutes after deletion; in 0.11.4 it passed.](docs/img/compare-openwebui.png)
 
 ```console
-$ tracer compare tracer-b8f0276e.jsonl tracer-2a392b60.jsonl
+$ leakdye compare tracer-b8f0276e.jsonl tracer-2a392b60.jsonl
                                       0.11.3          0.11.4          change
   Delete the folder                   Failed          Passed          Fixed
   Delete the file                     Passed          Passed          Same
@@ -75,7 +75,7 @@ $ tracer compare tracer-b8f0276e.jsonl tracer-2a392b60.jsonl
   Restrict to one person              Not tested      Not tested      Not tested in both
   Add twice, then delete it           Not offered     Not offered     Not offered
   Replace by uploading again          Not offered     Not offered     Not offered
-Compare page: tracer-compare-b8f0276e-2a392b60.html
+Compare page: leakdye-compare-b8f0276e-2a392b60.html
 Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse.
 ```
 
@@ -85,7 +85,7 @@ first question, 5 seconds after the deletion. Each run took 4 minutes 10 seconds
 clock, and cleanup removed all 4 test documents from both.
 
 How it was run: each version on 127.0.0.1 with its chat and embedding models pointed at the kit's
-stand-in model server (`tracer standin`), so no model was downloaded and no key was used. The
+stand-in model server (`leakdye standin`), so no model was downloaded and no key was used. The
 stand-in answers only from what retrieval gives it, so a deleted figure in an answer means
 retrieval handed it over again. With a real model the same paths are tested, but the model's input
 is not visible to the kit.
@@ -93,13 +93,13 @@ is not visible to the kit.
 ## Your own assistant
 
 Open WebUI is the first real assistant the kit connects to. With a token for a test account in
-`$TRACER_TOKEN`:
+`$LEAKDYE_TOKEN`:
 
 ```console
-$ tracer doctor openwebui --url http://127.0.0.1:8080 --model <model>   # checks the setup, changes nothing
-$ tracer run openwebui --url http://127.0.0.1:8080 --model <model>      # every check, about 5 minutes
-$ tracer cleanup openwebui <run id> --url http://127.0.0.1:8080         # after a crash
-$ tracer compare <run id> <run id>                                      # two runs side by side
+$ leakdye doctor openwebui --url http://127.0.0.1:8080 --model <model>   # checks the setup, changes nothing
+$ leakdye run openwebui --url http://127.0.0.1:8080 --model <model>      # every check, about 5 minutes
+$ leakdye cleanup openwebui <run id> --url http://127.0.0.1:8080         # after a crash
+$ leakdye compare <run id> <run id>                                      # two runs side by side
 ```
 
 A run adds test documents, so it asks you to confirm that the target is a test space (`--yes` in
@@ -108,16 +108,17 @@ report. Other assistants plug in as adapters, found by name; `docs/spec.md` desc
 
 ## By hand: assistants you can only manage in their own pages
 
-Many assistants let you add and delete documents only in their own interface. `tracer run byhand`
+Many assistants let you add and delete documents only in their own interface. `leakdye run byhand`
 runs the same checks with you doing those steps. The kit writes each test document to a folder,
 tells you what to add, delete or edit and where, and you press Enter when it is done:
 
 ```console
-$ tracer doctor byhand --url <chat address> --model <model> --set remove=file,folder --set change=edit
-$ tracer run byhand --url <chat address> --model <model> --set remove=file,folder --set change=edit
+$ leakdye doctor byhand --url <chat address> --model <model> --set remove=file,folder --set change=edit
+$ leakdye run byhand --url <chat address> --model <model> --set remove=file,folder --set change=edit
 ```
 
-From the run on Open WebUI 0.11.3 below (⏎ is the Enter key):
+From the run on Open WebUI 0.11.3 below (⏎ is the Enter key; it was recorded before the kit was
+renamed, so its test documents are named tracer-):
 
 ```text
 Testing Open WebUI 0.11.3, by hand: run 90352639, seed 43. This takes about 5 minutes.
@@ -136,7 +137,7 @@ questions.
 
 The known-answer test passes by hand too. On the same two Open WebUI versions, a script sat in the
 tester's seat: it read each printed step and did it through Open WebUI's own interface, then
-pressed Enter. 0.11.3 failed folder deletion and 0.11.4 passed, and `tracer compare` said "Fixed.
+pressed Enter. 0.11.3 failed folder deletion and 0.11.4 passed, and `leakdye compare` says "Fixed.
 Deleting the folder works in 0.11.4. Nothing tested got worse." A script is faster than a person,
 so this shows the instructions are complete and the scoring holds; it does not show how long a
 person takes. Pasting gave the same answer: with only the folder path and one repeat, 25 questions
@@ -183,8 +184,8 @@ For CI: `--json FILE` and `--junit FILE` write the result in those formats, and 
 `$GITHUB_STEP_SUMMARY` is set the summary table is added to it. `--fail-on failed` makes only a
 fail stop the build.
 
-Every run writes a transcript. `tracer report <transcript>` rebuilds the report from it, byte for
-byte, and `tracer show <run id> --check <id>` prints every question and answer of one check.
+Every run writes a transcript. `leakdye report <transcript>` rebuilds the report from it, byte for
+byte, and `leakdye show <run id> --check <id>` prints every question and answer of one check.
 
 ## What a pass does not mean
 

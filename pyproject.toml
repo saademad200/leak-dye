@@ -1,28 +1,28 @@
 [project]
-name = "tracer"  # working name; the public name is not decided yet
+name = "leak-dye"
 version = "0.0.1"
-description = "Tracer test for AI assistants: plant invented facts, change them, check the answers."
+description = "A leak test for AI assistants: plant invented facts, delete or change them, check the answers."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = []
 
 [project.scripts]
-tracer = "tracer.cli:main"
+leakdye = "leakdye.cli:main"
 
-[project.entry-points."tracer.adapters"]
-byhand = "tracer.adapters.byhand:connect"
-openwebui = "tracer.adapters.openwebui:connect"
+[project.entry-points."leakdye.adapters"]
+byhand = "leakdye.adapters.byhand:connect"
+openwebui = "leakdye.adapters.openwebui:connect"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["tracer*"]
+include = ["leakdye*"]
 
 [tool.setuptools.package-data]
-tracer = ["assets/*"]
+leakdye = ["assets/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

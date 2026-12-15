@@ -12,15 +12,15 @@ import pytest
 from fake_openwebui import FakeOpenWebUI
 from hand_tester import HandTester
 
-import tracer.cli as cli
-from tracer.adapters import available
-from tracer.adapters.base import AdapterError, Reply, Target
-from tracer.adapters.byhand import ByHandAdapter, ChatAddress, _sources, connect
-from tracer.adapters.openwebui import StandinLog
-from tracer.clock import SimClock
-from tracer.runner import Runner, Settings
-from tracer.score import FAILED, NOT_TESTED, PASSED, score
-from tracer.transcript import Transcript
+import leakdye.cli as cli
+from leakdye.adapters import available
+from leakdye.adapters.base import AdapterError, Reply, Target
+from leakdye.adapters.byhand import ByHandAdapter, ChatAddress, _sources, connect
+from leakdye.adapters.openwebui import StandinLog
+from leakdye.clock import SimClock
+from leakdye.runner import Runner, Settings
+from leakdye.score import FAILED, NOT_TESTED, PASSED, score
+from leakdye.transcript import Transcript
 
 
 def setup(
@@ -66,7 +66,7 @@ def test_pasted_answers_catch_the_folder_leak(tmp_path: Path) -> None:
     assert s["new"] == PASSED and s["no_answer"] == PASSED
     assert tester.steps.count("add") == 4 and tester.steps[-1] == "cleanup"
     assert fake.files_ == {}  # the tester's cleanup removed every test file
-    assert (tmp_path / "tracer-hand1234-documents" / "tracer-hand1234-02").is_dir()
+    assert (tmp_path / "leakdye-hand1234-documents" / "leakdye-hand1234-02").is_dir()
 
 
 def test_pasted_answers_pass_a_fixed_assistant(tmp_path: Path) -> None:
@@ -80,7 +80,7 @@ def test_questions_over_a_chat_address(tmp_path: Path) -> None:
     kb = fake.create_knowledge("audit space", "")
 
     class Address:
-        model = "tracer-standin"
+        model = "leakdye-standin"
 
         def chat(self, messages: list[dict[str, str]]) -> Reply:
             return fake.chat(self.model, messages, kb)
@@ -149,7 +149,7 @@ def test_doctor_lists_the_declared_paths() -> None:
 def test_compare_labels_drop_the_words_both_names_share() -> None:
     from types import SimpleNamespace
 
-    from tracer.compare import labels
+    from leakdye.compare import labels
 
     def view(target: str) -> Any:
         return SimpleNamespace(run={"target": target}, run_id="x")
@@ -173,7 +173,7 @@ def test_the_whole_command_with_a_tester_at_the_terminal(
     assert cli.main(args, out=tester) == 1  # type: ignore[arg-type]
     assert "Cleanup: removed 2 of 2 test documents." in tester.buffer
     assert "Delete the folder" in tester.buffer and fake.files_ == {}
-    assert len(list(tmp_path.glob("tracer-*.jsonl"))) == 1
+    assert len(list(tmp_path.glob("leakdye-*.jsonl"))) == 1
 
 
 def test_pasted_answers_record_the_model_input_from_the_stand_in(tmp_path: Path) -> None:

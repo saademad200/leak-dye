@@ -1,4 +1,4 @@
-"""By hand: the tracer test for any assistant, with a person doing the document steps.
+"""By hand: the leak-dye test for any assistant, with a person doing the document steps.
 
 The kit writes each test document to a local folder and tells the tester what to do in the
 assistant's own interface: add this file to a folder with this name, delete that file, delete that
@@ -144,7 +144,7 @@ class ByHandAdapter:
         )
 
     def checkup(self) -> list[tuple[bool | None, str]]:
-        """What `tracer doctor` shows. Asks one question if there is a chat address; changes no
+        """What `leakdye doctor` shows. Asks one question if there is a chat address; changes no
         documents."""
         lines: list[tuple[bool | None, str]] = []
         if self.asker is not None:
@@ -277,15 +277,15 @@ class ByHandAdapter:
 
     def cleanup(self, run_id: str) -> list[str]:
         lines = [
-            f"Delete everything whose name starts with  tracer-{run_id}  from the",
+            f"Delete everything whose name starts with  leakdye-{run_id}  from the",
             "assistant: files and folders, and at the source if you used one.",
-            f"The local copies are in  {self.docs_root / f'tracer-{run_id}-documents'};",
+            f"The local copies are in  {self.docs_root / f'leakdye-{run_id}-documents'};",
             "they hold only invented text and can stay or go.",
         ]
         try:
             self._step("Clean up", lines, "cleanup")
         except AdapterError:
-            return [f"tracer-{run_id}-* (the tester did not confirm the cleanup)"]
+            return [f"leakdye-{run_id}-* (the tester did not confirm the cleanup)"]
         return []
 
     # -- questions ------------------------------------------------------------------------------

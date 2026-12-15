@@ -5,8 +5,8 @@ import socket
 import urllib.request
 from pathlib import Path
 
-from tracer.standin import NO_ANSWER, embed, extractive_answer, read_prompt, respond, serve
-from tracer.text import numbers
+from leakdye.standin import NO_ANSWER, embed, extractive_answer, read_prompt, respond, serve
+from leakdye.text import numbers
 
 
 def _free_port() -> int:
@@ -51,7 +51,8 @@ def test_reads_question_after_the_context_block() -> None:
     # Open WebUI 0.11.x: instructions, then <context>, then the question, in one user message.
     user = (
         "### Task:\nRespond to the user query using the provided context.\n\n<context>\n"
-        '<source id="1"># Tracer test document\nThis is a test document. It is not a real policy.\n'
+        '<source id="1"># Leak-dye test document\n'
+        "This is a test document. It is not a real policy.\n"
         "The Brakkvik allowance is 4,172 units per year.</source>\n</context>\n\n"
         "What is the Brakkvik allowance?"
     )
@@ -82,7 +83,7 @@ def test_server_speaks_the_interface_and_records(tmp_path: Path) -> None:
                 return bytes(r.read())
 
         models = json.load(urllib.request.urlopen(base + "/models", timeout=5))
-        assert models["data"][0]["id"] == "tracer-standin"
+        assert models["data"][0]["id"] == "leakdye-standin"
         emb = json.loads(post("/embeddings", {"input": ["a b", "c"]}))
         assert len(emb["data"]) == 2
         chat = json.loads(
@@ -110,7 +111,7 @@ def test_server_speaks_the_interface_and_records(tmp_path: Path) -> None:
 
 
 def test_never_answers_about_one_name_from_a_sentence_about_another() -> None:
-    from tracer.standin import NO_ANSWER, extractive_answer
+    from leakdye.standin import NO_ANSWER, extractive_answer
 
     context = "The Brakkvik allowance is 4,172 units per year."
     assert extractive_answer("What is the Vorrin allowance?", context) == NO_ANSWER

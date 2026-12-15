@@ -1,4 +1,4 @@
-/* tracer report, v4. Inlined into every report, so the page is one self-contained file. */
+/* leakdye report, v4. Inlined into every report, so the page is one self-contained file. */
 :root {
   color-scheme: light dark;
   --page: #ffffff;

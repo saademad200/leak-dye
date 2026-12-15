@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from tracer.adapters.openwebui import OpenWebUI, OpenWebUIError
-from tracer.standin import NO_ANSWER, extractive_answer
-from tracer.text import coverage, sentences
+from leakdye.adapters.openwebui import OpenWebUI, OpenWebUIError
+from leakdye.standin import NO_ANSWER, extractive_answer
+from leakdye.text import coverage, sentences
 
 
 @dataclass
@@ -31,7 +31,7 @@ class _Vec:
 class FakeOpenWebUI(OpenWebUI):
     leaky_folders: bool = False
     version_text: str = "0.11.9"
-    model: str = "tracer-standin"
+    model: str = "leakdye-standin"
     standin_log: Path | None = None
     files_: dict[str, dict[str, str]] = field(default_factory=dict)  # id -> filename, text
     kbs: dict[str, str] = field(default_factory=dict)  # id -> name

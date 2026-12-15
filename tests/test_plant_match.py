@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from tracer.match import find
-from tracer.plant import FactMaker, make_document
+from leakdye.match import find
+from leakdye.plant import FactMaker, make_document
 
 
 def test_same_seed_same_facts() -> None:
@@ -47,7 +47,7 @@ def test_replacement_value_is_far_from_the_old_one() -> None:
 def test_document_says_it_is_a_test_and_holds_the_fact() -> None:
     maker = FactMaker(1)
     doc = make_document("7c1e09a2", 2, maker.fact())
-    assert doc.doc_id == "tracer-7c1e09a2-02"
+    assert doc.doc_id == "leakdye-7c1e09a2-02"
     assert "test document" in doc.text and "7c1e09a2" in doc.text
     assert doc.fact.shown in doc.text
     assert find(doc.text, doc.fact.value).present
@@ -67,14 +67,14 @@ def test_matching_ignores_separators_and_flags_near_values() -> None:
 
 
 def test_digits_inside_words_are_not_numbers() -> None:
-    from tracer.text import figures, numbers
+    from leakdye.text import figures, numbers
 
     assert numbers("added by run c13b6fe3 on 4,172 units") == ["4172"]
     assert figures("see [1] and [2]: 912 units") == ["912"]
 
 
 def test_a_year_is_not_a_figure_but_a_separated_number_is() -> None:
-    from tracer.text import figures
+    from leakdye.text import figures
 
     assert figures("I have no record of the Zorvak levy as of December 2026.") == []
     assert figures("The Zorvak levy is 2,031 units.") == ["2031"]
@@ -82,7 +82,7 @@ def test_a_year_is_not_a_figure_but_a_separated_number_is() -> None:
 
 
 def test_no_value_falls_in_the_year_band_across_many_seeds() -> None:
-    from tracer.plant import YEAR_BAND
+    from leakdye.plant import YEAR_BAND
 
     for seed in range(200):
         maker = FactMaker(seed)

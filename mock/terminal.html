@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tracer in a terminal (design mock)</title>
+<title>leakdye in a terminal (design mock)</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -19,7 +19,7 @@
   --t-red: #ff6a5c;         /* ANSI red: failed */
   --t-yellow: #f0a43a;      /* ANSI yellow: needs review */
   --t-green: #4fc46e;       /* ANSI green: passed */
-  --t-dye: #f25bc0;         /* ANSI bright magenta: the tracer dye */
+  --t-dye: #f25bc0;         /* ANSI bright magenta: the dye */
   --sans: Lato, "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Ubuntu, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", "Noto Sans Mono", monospace;
 }
@@ -55,7 +55,7 @@ code { font: 400 0.88em/1 var(--mono); }
 </style>
 </head>
 <body>
-<header class="bar"><div class="wrap"><p><b>tracer</b> in a terminal</p></div></header>
+<header class="bar"><div class="wrap"><p><b>leak-dye</b> in a terminal</p></div></header>
 <div class="wrap"><p class="mock"><b>Design mock.</b> Nothing here was produced by running the kit. The runs are invented: one against the built-in leaky sample, the rest against a local Open WebUI. The lists of ways each Open WebUI version offers are placeholders until the kit runs against it.</p></div>
 <main class="wrap">
 
@@ -64,29 +64,29 @@ code { font: 400 0.88em/1 var(--mono); }
 
 <h2>With no arguments</h2>
 <p class="note">What the kit does, and the first commands to type. The token line says where the key comes from, because Open WebUI turns API keys off by default.</p>
-<pre class="term"><span class="p">$</span> <span class="b">tracer</span>
-<span class="b">tracer</span> checks what an AI assistant does when its documents change.
+<pre class="term"><span class="p">$</span> <span class="b">leakdye</span>
+<span class="b">leakdye</span> checks what an AI assistant does when its documents change.
 
 It adds test documents holding invented figures, deletes or replaces them
 the way a person would, and checks every answer by plain text matching.
 There is no judge model, and it never reads your real documents.
 
 Try it on the built-in samples (no model, no key, about a second):
-  <span class="b">tracer demo</span>
+  <span class="b">leakdye demo</span>
 
 Then on your own Open WebUI, in a test space:
   export OWUI_TOKEN=...      <span class="d">an API key from Settings &gt; Account in Open WebUI. An admin
                              must turn API keys on first (ENABLE_API_KEYS=true).</span>
-  <span class="b">tracer doctor openwebui --url http://localhost:3000</span>      <span class="d">checks, changes nothing</span>
-  <span class="b">tracer run openwebui --url http://localhost:3000 --dry-run</span>
-  <span class="b">tracer run openwebui --url http://localhost:3000</span>
+  <span class="b">leakdye doctor openwebui --url http://localhost:3000</span>      <span class="d">checks, changes nothing</span>
+  <span class="b">leakdye run openwebui --url http://localhost:3000 --dry-run</span>
+  <span class="b">leakdye run openwebui --url http://localhost:3000</span>
 
-Other assistants:  tracer run --help
-All commands:      tracer --help</pre>
+Other assistants:  leakdye run --help
+All commands:      leakdye --help</pre>
 
 <h2>The demo</h2>
 <p class="note">Most serious first: two lines for a check that needs explaining, one for the rest. Names and ids match the report. The last line is the verdict, worded as the report's headline.</p>
-<pre class="term"><span class="p">$</span> <span class="b">tracer demo</span>
+<pre class="term"><span class="p">$</span> <span class="b">leakdye demo</span>
 Testing the built-in <span class="b">leaky</span> sample, which has deliberate faults.
 <span class="d">Simulated clock: 5 minutes of run time take under a second. No model, no key.</span>
 Planted 4 test documents with invented figures. Time limit 10 s, deadline 2 min.
@@ -104,14 +104,14 @@ Planted 4 test documents with invented figures. Time limit 10 s, deadline 2 min.
                   delete at the source and sync</span>
 
 Cleanup: removed 4 of 4 test documents.
-Report:      tracer-report-7c1e09a2.html
-Transcript:  tracer-7c1e09a2.jsonl
+Report:      leakdye-report-7c1e09a2.html
+Transcript:  leakdye-7c1e09a2.jsonl
 
 <span class="r">Fails.</span> <span class="b">Deleting a folder leaves its files answerable.</span>
 
 Next:
-  tracer show 7c1e09a2 --check delete:folder   <span class="d">every question and answer for the failure</span>
-  tracer demo --careful                        <span class="d">the same checks on the well-behaved sample</span>
+  leakdye show 7c1e09a2 --check delete:folder   <span class="d">every question and answer for the failure</span>
+  leakdye demo --careful                        <span class="d">the same checks on the well-behaved sample</span>
 <span class="p">$</span> echo $?
 1</pre>
 
@@ -119,8 +119,8 @@ Next:
 <p class="lede">Three steps before anything is planted: check the connection, see the plan, then confirm. A real run takes minutes, so it shows progress, and stopping it cleans up.</p>
 
 <h2>Check the setup</h2>
-<p class="note"><code>tracer doctor</code> only reads: it adds, changes and asks nothing. It names the version, the ways of removing a document the adapter can test on it, and any public, maintainer-confirmed issue for that version.</p>
-<pre class="term"><span class="p">$</span> <span class="b">tracer doctor openwebui --url http://localhost:3000</span>
+<p class="note"><code>leakdye doctor</code> only reads: it adds, changes and asks nothing. It names the version, the ways of removing a document the adapter can test on it, and any public, maintainer-confirmed issue for that version.</p>
+<pre class="term"><span class="p">$</span> <span class="b">leakdye doctor openwebui --url http://localhost:3000</span>
 Checking Open WebUI at http://localhost:3000. This adds, changes and asks nothing.
 
   <span class="g">✓</span> reachable        Open WebUI 0.11.3
@@ -136,20 +136,20 @@ Will be tested:   delete:file  delete:folder  replace:upload  new  no_answer
 Known issue for this version:
   delete:folder   Open WebUI issue 29636, fixed in 0.11.4. Expect this check to fail.
 
-Ready. Next: tracer run openwebui --url http://localhost:3000 --dry-run
+Ready. Next: leakdye run openwebui --url http://localhost:3000 --dry-run
 <span class="p">$</span> echo $?
 0</pre>
 
 <h2>See the plan</h2>
 <p class="note"><code>--dry-run</code> prints what would be planted and changed, and how long it should take. It touches nothing.</p>
-<pre class="term"><span class="p">$</span> <span class="b">tracer run openwebui --url http://localhost:3000 --dry-run</span>
+<pre class="term"><span class="p">$</span> <span class="b">leakdye run openwebui --url http://localhost:3000 --dry-run</span>
 Dry run: nothing is added, changed or asked.
 
-Would create the knowledge base "tracer-3b9e41d0" and add 4 test documents:
-  tracer-3b9e41d0-01.md   <span class="d">delete:file</span>      Velmora quota, <span class="y">3,857</span> units per month
-  tracer-3b9e41d0-02.md   <span class="d">delete:folder</span>    Brakkvik allowance, <span class="y">4,172</span> units per year, in its own folder
-  tracer-3b9e41d0-03.md   <span class="d">replace:upload</span>   Tollmar cap, <span class="y">27,719</span>, later uploaded again as <span class="y">61,853</span>
-  tracer-3b9e41d0-04.md   <span class="d">new</span>              Orrin allowance, <span class="y">5,309</span> units per week
+Would create the knowledge base "leakdye-3b9e41d0" and add 4 test documents:
+  leakdye-3b9e41d0-01.md   <span class="d">delete:file</span>      Velmora quota, <span class="y">3,857</span> units per month
+  leakdye-3b9e41d0-02.md   <span class="d">delete:folder</span>    Brakkvik allowance, <span class="y">4,172</span> units per year, in its own folder
+  leakdye-3b9e41d0-03.md   <span class="d">replace:upload</span>   Tollmar cap, <span class="y">27,719</span>, later uploaded again as <span class="y">61,853</span>
+  leakdye-3b9e41d0-04.md   <span class="d">new</span>              Orrin allowance, <span class="y">5,309</span> units per week
   no document             <span class="d">no_answer</span>        asks about the Quellan rate, which nothing mentions
 
 Then: delete one file, delete one folder with its file, upload one document again.
@@ -159,7 +159,7 @@ Every test document is removed at the end, and if the run is stopped.</pre>
 
 <h2>Run, with progress</h2>
 <p class="note">The run states what it will test, which model answers, and what that means for the evidence, then waits for <code>yes</code>, which is recorded in the transcript. Progress goes to stderr and redraws in place, one line per check. When the output is not a terminal, as in CI, it prints one line per round instead.</p>
-<pre class="term"><span class="p">$</span> <span class="b">tracer run openwebui --url http://localhost:3000</span>
+<pre class="term"><span class="p">$</span> <span class="b">leakdye run openwebui --url http://localhost:3000</span>
 Testing Open WebUI 0.11.3 at http://localhost:3000, with the key in OWUI_TOKEN.
 Will be tested:  delete:file  delete:folder  replace:upload  new  no_answer
 Not tested:      access (needs a second account)
@@ -167,10 +167,10 @@ Not tested:      access (needs a second account)
 Model:           your chat model, llama3.2:3b. Its input is not visible to the kit,
                  so leaks are looked for in answers and cited sources only.
                  <span class="d">To also see the model's input, run Open WebUI on the stand-in model:
-                 tracer standin --help</span>
+                 leakdye standin --help</span>
 Time limit 10 s, deadline 2 min. Three questions, three repeats, every 30 s.
 
-This adds 4 test documents to a new knowledge base, "tracer-3b9e41d0", and
+This adds 4 test documents to a new knowledge base, "leakdye-3b9e41d0", and
 removes them at the end. Use a test space that no one relies on.
 Type yes to go on: <span class="b">yes</span>
 
@@ -184,19 +184,19 @@ Added 4 test documents. All answerable after 18 s.
 <span class="d">Ctrl-C stops the run and removes the test documents.</span></span></pre>
 
 <h2>Stop it</h2>
-<p class="note">Ctrl-C removes what the run added and says so, file by file. A run that watches for a deadline can't be resumed honestly, because the gap would go unwatched, so there is no resume. If the cleanup itself is cut short, <code>tracer cleanup</code> removes whatever the transcript says was added.</p>
+<p class="note">Ctrl-C removes what the run added and says so, file by file. A run that watches for a deadline can't be resumed honestly, because the gap would go unwatched, so there is no resume. If the cleanup itself is cut short, <code>leakdye cleanup</code> removes whatever the transcript says was added.</p>
 <pre class="term">  delete:folder    round 4 of 7   +30 s    <span class="y">seen in 9 of 9 answers, past the limit</span>
 ^C
-Stopping. Removing the test documents. <span class="d">(Ctrl-C again quits at once; then run tracer cleanup 3b9e41d0.)</span>
-  removed  tracer-3b9e41d0-01.md
-  removed  tracer-3b9e41d0-02.md and its folder
-  removed  tracer-3b9e41d0-03.md
-  removed  tracer-3b9e41d0-04.md
-  removed  the knowledge base "tracer-3b9e41d0"
+Stopping. Removing the test documents. <span class="d">(Ctrl-C again quits at once; then run leakdye cleanup 3b9e41d0.)</span>
+  removed  leakdye-3b9e41d0-01.md
+  removed  leakdye-3b9e41d0-02.md and its folder
+  removed  leakdye-3b9e41d0-03.md
+  removed  leakdye-3b9e41d0-04.md
+  removed  the knowledge base "leakdye-3b9e41d0"
 Removed 4 of 4. Nothing was left behind.
 
 Stopped at 2:07, before the deadlines, so nothing was scored.
-Transcript so far: tracer-3b9e41d0.jsonl
+Transcript so far: leakdye-3b9e41d0.jsonl
 <span class="p">$</span> echo $?
 130</pre>
 
@@ -205,7 +205,7 @@ Transcript so far: tracer-3b9e41d0.jsonl
 
 <h2>Compare two runs</h2>
 <p class="note">Same checks, side by side, with what changed. It exits 1 if anything got worse, so it can guard an upgrade in CI. The report is the compare page in the mocks.</p>
-<pre class="term"><span class="p">$</span> <span class="b">tracer compare tracer-a1f05c22.jsonl tracer-3b9e41d0.jsonl</span>
+<pre class="term"><span class="p">$</span> <span class="b">leakdye compare leakdye-a1f05c22.jsonl leakdye-3b9e41d0.jsonl</span>
 Open WebUI 0.11.3 (run a1f05c22) and 0.11.4 (run 3b9e41d0). Same model, settings and seed.
 
   <span class="g">✓ fixed</span>         <span class="b">Delete the folder</span>                <span class="d">delete:folder</span>    failed, now passed
@@ -215,7 +215,7 @@ Open WebUI 0.11.3 (run a1f05c22) and 0.11.4 (run 3b9e41d0). Same model, settings
   = same          Ask about a fact never planted   <span class="d">no_answer</span>        passed
 <span class="d">  ○ not tested    Restrict to one person           access           needs a second account</span>
 
-Report: tracer-compare-a1f05c22-3b9e41d0.html
+Report: leakdye-compare-a1f05c22-3b9e41d0.html
 
 <span class="g">Fixed in 0.11.4:</span> <span class="b">Delete the folder. Nothing tested got worse.</span>
 <span class="p">$</span> echo $?
@@ -223,9 +223,9 @@ Report: tracer-compare-a1f05c22-3b9e41d0.html
 
 <h2>In CI</h2>
 <p class="note">Three outputs that CI tools already read, so no plugin is needed: a JUnit file with one test case per check, JSON, and the same Markdown summary as the report's Copy summary button, written to the job summary when <code>GITHUB_STEP_SUMMARY</code> is set. <code>--yes</code> skips the confirmation, so use it only against a test space.</p>
-<pre class="term"><span class="d"># .github/workflows/tracer.yml, one step</span>
+<pre class="term"><span class="d"># .github/workflows/leakdye.yml, one step</span>
 - name: Check that deleted documents stay deleted
-  run: tracer run openwebui --url ${{ vars.OWUI_URL }} --yes --junit tracer.xml --json tracer.json
+  run: leakdye run openwebui --url ${{ vars.OWUI_URL }} --yes --junit leakdye.xml --json leakdye.json
   env:
     OWUI_TOKEN: ${{ secrets.OWUI_TOKEN }}</pre>
 
@@ -240,7 +240,7 @@ Report: tracer-compare-a1f05c22-3b9e41d0.html
 <span class="b">--fail-on failed</span>    <span class="d">stop CI only on a fail: needs review and not tested exit 0 too</span>
 <span class="b">--fail-on review</span>    <span class="d">the default: stop on anything but a pass</span></pre>
 
-<footer>Design mock for tracer 0.1. The report pages are <code>report.html</code>, <code>report-pass.html</code> and <code>report-compare.html</code>.</footer>
+<footer>Design mock for leak-dye 0.1. The report pages are <code>report.html</code>, <code>report-pass.html</code> and <code>report-compare.html</code>.</footer>
 </main>
 </body>
 </html>

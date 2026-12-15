@@ -272,7 +272,7 @@ class Runner:
         self._write(
             "run",
             format=FORMAT,
-            kit=f"tracer {__version__}",
+            kit=f"leak-dye {__version__}",
             run=s.run_id,
             seed=s.seed,
             started=s.started,
@@ -295,7 +295,7 @@ class Runner:
             fact = self._facts.fact()
             if check != "no_answer":
                 number += 1
-            folder = f"tracer-{s.run_id}-{number:02d}"
+            folder = f"leakdye-{s.run_id}-{number:02d}"
             doc = make_document(s.run_id, number, fact)
             live = _Live(check, fact, doc, folder, number=number)
             if check == "no_answer":

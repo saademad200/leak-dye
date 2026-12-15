@@ -84,5 +84,5 @@ class Target:
     options: dict[str, str] = field(default_factory=dict)  # adapter-specific `--set key=value`
 
 
-# An adapter package exposes one of these under the `tracer.adapters` entry-point group.
+# An adapter package exposes one of these under the `leakdye.adapters` entry-point group.
 AdapterFactory = Callable[[Target], Adapter]

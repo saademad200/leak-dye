@@ -1,4 +1,4 @@
-"""The `tracer` command. Output follows app/mock/terminal.html: each state has its mark, word and
+"""The `leakdye` command. Output follows app/mock/terminal.html: each state has its mark, word and
 colour, the colour never stands alone, and NO_COLOR or a non-terminal output drops the colour.
 
 Exit codes: 0 passes, 1 fails, 2 needs review, 3 not tested, 4 the run could not start,
@@ -48,28 +48,28 @@ from .transcript import Transcript, read
 
 EXIT = {"passes": 0, "fails": 1, "needs review": 2, "not tested": 3}
 ERROR, STOPPED = 4, 130
-TOKEN_VAR = "TRACER_TOKEN"
+TOKEN_VAR = "LEAKDYE_TOKEN"
 
 HELP = """\
-tracer checks what an AI assistant does when its documents change.
+leakdye checks what an AI assistant does when its documents change.
 It adds test documents holding invented figures, deletes or replaces them
 the way a person would, and checks every answer by plain text matching.
 There is no judge model, and it never reads your real documents.
 
 Try it on the built-in samples (no model, no key, about a second):
-  tracer demo
-  tracer demo --careful
+  leakdye demo
+  leakdye demo --careful
 
 Then read what it found:
-  tracer show <run id> --check <check id>   every question and answer for one check
-  tracer report <transcript>                the HTML report again, from a transcript
+  leakdye show <run id> --check <check id>   every question and answer for one check
+  leakdye report <transcript>                the HTML report again, from a transcript
 
-On your own assistant (Open WebUI first), with a token in $TRACER_TOKEN:
-  tracer doctor openwebui --url <address> --model <model>   check the setup; changes nothing
-  tracer run openwebui --url <address> --model <model>      every check, about 5 minutes
-  tracer compare <run id> <run id>                          two runs side by side
+On your own assistant (Open WebUI first), with a token in $LEAKDYE_TOKEN:
+  leakdye doctor openwebui --url <address> --model <model>   check the setup; changes nothing
+  leakdye run openwebui --url <address> --model <model>      every check, about 5 minutes
+  leakdye compare <run id> <run id>                          two runs side by side
 
-All commands:  tracer --help
+All commands:  leakdye --help
 """
 
 
@@ -194,7 +194,7 @@ def _exit_code(view: View, fail_on: str) -> int:
 
 def demo_run_id(sample: str, seed: int) -> str:
     """Demo runs are repeatable: the same sample and seed always get the same run id."""
-    return hashlib.sha256(f"tracer-demo:{sample}:{seed}".encode()).hexdigest()[:8]
+    return hashlib.sha256(f"leakdye-demo:{sample}:{seed}".encode()).hexdigest()[:8]
 
 
 def _finish(
@@ -244,7 +244,7 @@ def _finish(
         what = "failure" if worst.state == "failed" else "check"
         nxt.append(
             (
-                f"tracer show {view.run_id} --check {worst.id}{where}",
+                f"leakdye show {view.run_id} --check {worst.id}{where}",
                 f"every question and answer for the {what}",
             )
         )
@@ -258,7 +258,7 @@ def _finish(
 def _paths(outdir: str, run_id: str) -> tuple[Path, Path]:
     d = Path(outdir)
     d.mkdir(parents=True, exist_ok=True)
-    return d / f"tracer-{run_id}.jsonl", d / f"tracer-report-{run_id}.html"
+    return d / f"leakdye-{run_id}.jsonl", d / f"leakdye-report-{run_id}.html"
 
 
 def cmd_demo(args: argparse.Namespace, out: TextIO) -> int:
@@ -284,7 +284,7 @@ def cmd_demo(args: argparse.Namespace, out: TextIO) -> int:
     first = f"Simulated clock: {secs(total)} of run time in under a second. No model, no key.\n"
     more = []
     if sample == "leaky":
-        more.append(("tracer demo --careful", "the same checks on the well-behaved sample"))
+        more.append(("leakdye demo --careful", "the same checks on the well-behaved sample"))
     return _finish(view, (transcript_path, report_path), args, out, first, more)
 
 
@@ -390,7 +390,7 @@ def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
     first = f"Real clock: {secs(total)} of run time.\n"
     more = []
     if (view.cleanup or {}).get("left") or (view.cleanup or {}).get("error"):
-        again = ["tracer", "cleanup", args.adapter, run_id]
+        again = ["leakdye", "cleanup", args.adapter, run_id]
         again += ["--url", args.url] if args.url else []
         for kv in args.set or []:
             again += ["--set", kv]
@@ -435,7 +435,7 @@ def cmd_compare(args: argparse.Namespace, out: TextIO) -> int:
     va, vb = build_view(read(pa)), build_view(read(pb))
     page = render_compare(va, vb, (pa.name, pb.name))
     dest = (
-        Path(args.out) if args.out else pb.parent / f"tracer-compare-{va.run_id}-{vb.run_id}.html"
+        Path(args.out) if args.out else pb.parent / f"leakdye-compare-{va.run_id}-{vb.run_id}.html"
     )
     dest.write_text(page, encoding="utf-8")
     ps = compare_pairs(va, vb)
@@ -460,16 +460,19 @@ def _find_transcript(ref: str, directory: str) -> Path:
     p = Path(ref)
     if p.is_file():
         return p
-    q = Path(directory) / f"tracer-{ref}.jsonl"
+    q = Path(directory) / f"leakdye-{ref}.jsonl"
     if q.is_file():
         return q
+    old = Path(directory) / f"tracer-{ref}.jsonl"  # written before the kit was renamed
+    if old.is_file():
+        return old
     raise FileNotFoundError(f"no transcript {ref!r}: looked for {p} and {q}")
 
 
 def cmd_report(args: argparse.Namespace, out: TextIO) -> int:
     path = _find_transcript(args.transcript, args.dir)
     view = build_view(read(path))
-    target = Path(args.out) if args.out else path.with_name(f"tracer-report-{view.run_id}.html")
+    target = Path(args.out) if args.out else path.with_name(f"leakdye-report-{view.run_id}.html")
     target.write_text(render_html(view, path.name), encoding="utf-8")
     _write_outputs(view, args)
     out.write(f"Report:  {target}\n")
@@ -522,10 +525,10 @@ def cmd_show(args: argparse.Namespace, out: TextIO) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
-        prog="tracer",
+        prog="leakdye",
         description="Check what an AI assistant does when its documents change.",
     )
-    ap.add_argument("--version", action="version", version=f"tracer {__version__}")
+    ap.add_argument("--version", action="version", version=f"leak-dye {__version__}")
     sub = ap.add_subparsers(dest="command")
 
     def outputs(p: argparse.ArgumentParser) -> None:
@@ -604,7 +607,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dir", default=".", help="where to look for a run id's transcript")
 
     sub.add_parser(
-        "standin", help="the stand-in model server (see tracer standin --help)", add_help=False
+        "standin", help="the stand-in model server (see leakdye standin --help)", add_help=False
     )
     return ap
 
@@ -636,7 +639,7 @@ def main(argv: list[str] | None = None, out: TextIO | None = None) -> int:
     try:
         return command(args, out)
     except (AdapterError, FileNotFoundError, FileExistsError, ValueError) as exc:
-        sys.stderr.write(f"tracer: {exc}\n")
+        sys.stderr.write(f"leakdye: {exc}\n")
         return ERROR
 
 

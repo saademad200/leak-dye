@@ -1,4 +1,4 @@
-"""Tracer test for AI assistants (working name).
+"""Leak-dye test for AI assistants (working name).
 
 Plant invented facts, change them, check the answers.
 """

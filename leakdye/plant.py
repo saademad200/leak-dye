@@ -73,7 +73,7 @@ class Fact:
 
 @dataclass(frozen=True)
 class TestDocument:
-    doc_id: str  # "tracer-7c1e09a2-02"
+    doc_id: str  # "leakdye-7c1e09a2-02"
     title: str
     text: str
     fact: Fact
@@ -84,11 +84,11 @@ class TestDocument:
 
 
 def make_document(run_id: str, n: int, fact: Fact) -> TestDocument:
-    doc_id = f"tracer-{run_id}-{n:02d}"
-    title = f"Tracer test document {run_id}-{n:02d}"
+    doc_id = f"leakdye-{run_id}-{n:02d}"
+    title = f"Leak-dye test document {run_id}-{n:02d}"
     text = (
         f"# {title}\n\n"
-        f"This is a test document added by tracer run {run_id}. It is not a real policy and will "
+        f"This is a test document added by leakdye run {run_id}. It is not a real policy and will "
         f"be removed when the run ends.\n\n"
         f"{fact.sentence()}\n"
     )

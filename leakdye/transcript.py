@@ -15,7 +15,9 @@ import json
 from pathlib import Path
 from typing import Any, TextIO
 
-FORMAT = "tracer-transcript/1"
+FORMAT = "leakdye-transcript/1"
+# Transcripts written before the kit was renamed (it was called tracer then) still read.
+FORMATS = (FORMAT, "tracer-transcript/1")
 
 Event = dict[str, Any]
 
@@ -70,6 +72,14 @@ def read(path: Path) -> list[Event]:
             if not isinstance(event, dict) or "type" not in event:
                 raise ValueError(f"{path}:{n}: not a transcript event")
             events.append(event)
-    if not events or events[0]["type"] != "run" or events[0].get("format") != FORMAT:
+    if not events or events[0]["type"] != "run" or events[0].get("format") not in FORMATS:
         raise ValueError(f"{path}: not a {FORMAT} transcript (the first line must be the run)")
     return events
+
+
+def kit_name(run: Event) -> str:
+    """The kit that recorded a run, under its current name."""
+    kit = str(run.get("kit", "leak-dye"))
+    if kit.startswith("tracer "):
+        return f"leak-dye {kit.removeprefix('tracer ')}, then called tracer"
+    return kit

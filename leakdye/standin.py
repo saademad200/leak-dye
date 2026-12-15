@@ -33,7 +33,7 @@ from typing import Any
 
 from .text import coverage, salient, sentences, tokenize
 
-MODEL_ID = "tracer-standin"
+MODEL_ID = "leakdye-standin"
 EMBEDDING_DIM = 384
 NO_ANSWER = "I don't know."
 
@@ -200,7 +200,7 @@ def _chunk(delta: dict[str, str], finish: str | None) -> bytes:
 
 def make_handler(recorder: Recorder) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
-        server_version = "tracer-standin/0.1"
+        server_version = "leakdye-standin/0.1"
 
         def log_message(self, format: str, *args: Any) -> None:  # quiet by default
             return
@@ -219,7 +219,7 @@ def make_handler(recorder: Recorder) -> type[BaseHTTPRequestHandler]:
 
         def do_GET(self) -> None:
             if self._route() == "/models":
-                model = {"id": MODEL_ID, "object": "model", "owned_by": "tracer", "created": 0}
+                model = {"id": MODEL_ID, "object": "model", "owned_by": "leakdye", "created": 0}
                 self._send_json(200, {"object": "list", "data": [model]})
             else:
                 self._send_json(404, {"error": {"message": "not found"}})
@@ -276,7 +276,7 @@ def serve(port: int, log: Path | None) -> ThreadingHTTPServer:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="tracer standin", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="leakdye standin", description=__doc__.split("\n\n")[0])
     ap.add_argument("--port", type=int, default=8801)
     ap.add_argument("--log", type=Path, help="append every request to this JSON-lines file")
     args = ap.parse_args(argv)

@@ -1,6 +1,6 @@
 # Specification, v0.1
 
-Status: draft, 2026-12-14. Working name "tracer". This file describes what the kit does and the
+Status: draft, 2026-12-14. This file describes what the kit does and the
 exact rule behind every result. If the code and this file disagree, that is a bug.
 
 ## What it is for
@@ -23,7 +23,7 @@ documents.
   a value. Answers often mention the current year.
 - **Test document**: a short Markdown document holding one fact. Its title and first line say it is
   a test document, give the run id, and say it will be removed. Its file name starts with
-  `tracer-<run id>-`.
+  `leakdye-<run id>-`.
 - **Ask**: one question from one person, in a new or an existing conversation. Every ask is repeated
   3 times by default (`--repeats`).
 - **Path**: one way the assistant lets a user add, remove or change a document. Examples: delete the
@@ -111,7 +111,7 @@ There is no score. The verdict always lists the checks that were not tested and 
 because coverage is part of the result: the assistant has no such path, so the check could not run
 and a pass says nothing about it. It never changes the verdict.
 
-**Exit codes** (`tracer demo`, `tracer run`): 0 passes, 1 fails, 2 needs review, 3 not tested,
+**Exit codes** (`leakdye demo`, `leakdye run`): 0 passes, 1 fails, 2 needs review, 3 not tested,
 4 the run could not start (nothing was planted), 130 stopped with Ctrl-C (the test documents were
 removed). `--fail-on failed` turns 2 and 3 into 0 for CI.
 
@@ -194,7 +194,7 @@ reworded question, each in a new conversation.
 ## Connecting to an assistant
 
 An **adapter** is a small Python class. It declares what the assistant supports and how to do each
-step (`tracer/adapters/base.py`):
+step (`leakdye/adapters/base.py`):
 
 - `capabilities()`: the paths it can test, whether it has more than one person and per-document
   access, conversations, sources, and whether replies carry the model's input. Two lists explain
@@ -207,21 +207,21 @@ step (`tracer/adapters/base.py`):
 - `cleanup(run_id)` removes everything tagged with the run id, finding it by name so that it works
   from a new process after a crash, and returns anything it could not remove.
 
-Adapters are found by name through the `tracer.adapters` entry-point group. A separate package adds
+Adapters are found by name through the `leakdye.adapters` entry-point group. A separate package adds
 one without changing the kit, by pointing a name at a function `connect(target) -> adapter`. The
-target holds the address, the model, the token (from `$TRACER_TOKEN`, never a flag or a file), the
+target holds the address, the model, the token (from `$LEAKDYE_TOKEN`, never a flag or a file), the
 stand-in's log if the assistant uses it, and adapter settings given as `--set key=value`.
 
 Commands for a real assistant:
 
-- `tracer doctor <adapter> --url ... --model ...`: reaches the assistant, checks the token and the
+- `leakdye doctor <adapter> --url ... --model ...`: reaches the assistant, checks the token and the
   model, lists the paths it can test, and warns about test spaces left by earlier runs. It changes
   nothing.
-- `tracer run <adapter> ...`: every check on the real clock, about 5 minutes. It asks for
+- `leakdye run <adapter> ...`: every check on the real clock, about 5 minutes. It asks for
   confirmation that the target is a test space (`--yes` in scripts) and records how it was
   confirmed in the transcript.
-- `tracer cleanup <adapter> <run id> ...`: removes what a run left behind.
-- `tracer compare <A> <B>`: two transcripts side by side, each check marked fixed, better, worse,
+- `leakdye cleanup <adapter> <run id> ...`: removes what a run left behind.
+- `leakdye compare <A> <B>`: two transcripts side by side, each check marked fixed, better, worse,
   same, or not tested in both. Exit code 1 if anything got worse, else 0.
 
 v0.1 ships the two built-in samples, an Open WebUI adapter and a by-hand mode. A generic HTTP
@@ -229,7 +229,7 @@ settings file is planned for v0.2.
 
 ### By hand
 
-`tracer run byhand` tests an assistant whose documents can only be managed in its own interface.
+`leakdye run byhand` tests an assistant whose documents can only be managed in its own interface.
 The same checks run on the same schedule; a person does the document steps.
 
 - **Documents.** The kit writes each test document to a local folder and prints the step: add this

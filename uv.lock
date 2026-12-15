@@ -3,6 +3,6 @@ revision = 3
 requires-python = ">=3.10"
 
 [[package]]
-name = "tracer"
+name = "leak-dye"
 version = "0.0.1"
 source = { editable = "." }

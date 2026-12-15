@@ -1,4 +1,4 @@
-"""Two built-in assistants for `tracer demo`: no model, no key, no network.
+"""Two built-in assistants for `leakdye demo`: no model, no key, no network.
 
 Both keep documents in folders, index them sentence by sentence in the background, and answer by
 quoting the best-matching indexed sentence, like the stand-in model server. They differ only in
@@ -149,7 +149,7 @@ class SampleAssistant:
         return handle
 
     def cleanup(self, run_id: str) -> list[str]:
-        prefix = f"tracer-{run_id}-"
+        prefix = f"leakdye-{run_id}-"
         for h in [h for h in self.records if h.startswith(prefix)]:
             self.remove(h, "file")
         return []

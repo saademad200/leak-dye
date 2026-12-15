@@ -1,7 +1,7 @@
-"""Open WebUI: a client for the HTTP calls the tracer test needs, and the adapter built on it.
+"""Open WebUI: a client for the HTTP calls the leak-dye test needs, and the adapter built on it.
 
 Tested against Open WebUI 0.11.3 and 0.11.4 on localhost. A run gets one knowledge base,
-`tracer-<run id>`, and each check gets its own folder in it. Paths:
+`leakdye-<run id>`, and each check gets its own folder in it. Paths:
 
 - `delete:file`: remove the file from the knowledge base (`POST /knowledge/{id}/file/remove`), as
   the knowledge base's remove button does.
@@ -148,7 +148,7 @@ class OpenWebUI:
 
     def upload(self, filename: str, text: str) -> str:
         """Upload a Markdown file and wait for its processing to finish."""
-        boundary = "tracer" + secrets.token_hex(12)
+        boundary = "leakdye" + secrets.token_hex(12)
         body = (
             f"--{boundary}\r\n"
             f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
@@ -275,9 +275,9 @@ class OpenWebUIAdapter:
 
     def _knowledge(self, place: str) -> str:
         if self._kb is None:
-            name = place.rsplit("-", 1)[0]  # tracer-<run>-<nn> -> tracer-<run>
+            name = place.rsplit("-", 1)[0]  # leakdye-<run>-<nn> -> leakdye-<run>
             self._kb = self.client.create_knowledge(
-                name, "Test space for a tracer test run. Every document in it is invented."
+                name, "Test space for a leak-dye run. Every document in it is invented."
             )
         return self._kb
 
@@ -310,7 +310,7 @@ class OpenWebUIAdapter:
     def cleanup(self, run_id: str) -> list[str]:
         """Delete the run's knowledge base and every file the run uploaded. Works from a fresh
         process after a crash, because it finds both by name."""
-        name = f"tracer-{run_id}"
+        name = f"leakdye-{run_id}"
         left: list[str] = []
         for kb in self.client.find_knowledge(name):
             if kb.get("name") == name:
@@ -363,7 +363,7 @@ class OpenWebUIAdapter:
     # -- doctor ---------------------------------------------------------------------------------
 
     def checkup(self) -> list[tuple[bool | None, str]]:
-        """What `tracer doctor` reports: (ok, line); None for a warning. Reads only."""
+        """What `leakdye doctor` reports: (ok, line); None for a warning. Reads only."""
         out: list[tuple[bool | None, str]] = [(True, f"Reached Open WebUI {self.server_version}.")]
         try:
             me = self.client.me()
@@ -381,8 +381,9 @@ class OpenWebUIAdapter:
         except AdapterError as exc:
             out.append((False, f"Could not list models: {exc}"))
         try:
-            found = self.client.find_knowledge("tracer-")
-            old = [k for k in found if str(k.get("name", "")).startswith("tracer-")]
+            prefixes = ("leakdye-", "tracer-")  # tracer-: runs from before the rename
+            found = [k for p in prefixes for k in self.client.find_knowledge(p)]
+            old = [k for k in found if str(k.get("name", "")).startswith(prefixes)]
             if old:
                 names = ", ".join(sorted(str(k["name"]) for k in old)[:5])
                 out.append((None, f"Test spaces from earlier runs are still there: {names}."))
@@ -406,10 +407,10 @@ def connect(target: Target) -> OpenWebUIAdapter:
         raise AdapterError("Open WebUI needs --url, the server's address.")
     if not target.token:
         raise AdapterError(
-            "Open WebUI needs a token: set TRACER_TOKEN to an API key of a test account."
+            "Open WebUI needs a token: set LEAKDYE_TOKEN to an API key of a test account."
         )
     if not target.model:
-        raise AdapterError("Open WebUI needs --model, the model to ask (see `tracer doctor`).")
+        raise AdapterError("Open WebUI needs --model, the model to ask (see `leakdye doctor`).")
     try:
         timeout = float(target.options.get("timeout", "120"))
     except ValueError as exc:

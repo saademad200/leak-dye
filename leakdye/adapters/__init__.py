@@ -1,9 +1,9 @@
-"""Adapters connect the tracer test to a particular assistant.
+"""Adapters connect the leak-dye test to a particular assistant.
 
-The kit finds adapters by name through the `tracer.adapters` entry-point group, so a separate
+The kit finds adapters by name through the `leakdye.adapters` entry-point group, so a separate
 package can add one without changing the kit:
 
-    [project.entry-points."tracer.adapters"]
+    [project.entry-points."leakdye.adapters"]
     myassistant = "mypackage.adapter:connect"
 
 where `connect(target: Target) -> Adapter`. The kit's own adapters are registered the same way.
@@ -15,7 +15,7 @@ from importlib.metadata import entry_points
 
 from .base import AdapterError, AdapterFactory
 
-GROUP = "tracer.adapters"
+GROUP = "leakdye.adapters"
 
 
 def available() -> list[str]:

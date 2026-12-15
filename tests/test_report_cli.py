@@ -1,4 +1,4 @@
-"""The report and the `tracer` command on the built-in samples: exit codes, files written, and a
+"""The report and the `leakdye` command on the built-in samples: exit codes, files written, and a
 report that depends only on its transcript."""
 
 from __future__ import annotations
@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from tracer.cli import demo_run_id, main
-from tracer.report import build_view, render_html, summary_markdown
-from tracer.transcript import read
+from leakdye.cli import demo_run_id, main
+from leakdye.report import build_view, render_html, summary_markdown
+from leakdye.transcript import read
 
 
 def demo(tmp_path: Path, *extra: str) -> tuple[int, str]:
@@ -29,8 +29,8 @@ def test_leaky_demo_fails_with_exit_1(tmp_path: Path) -> None:
     assert "\033[" not in text  # not a terminal: no colour, marks and words stay
     assert "■ failed" in text and "✓ passed" in text
     run = demo_run_id("leaky", 41)
-    assert (tmp_path / f"tracer-{run}.jsonl").is_file()
-    assert (tmp_path / f"tracer-report-{run}.html").is_file()
+    assert (tmp_path / f"leakdye-{run}.jsonl").is_file()
+    assert (tmp_path / f"leakdye-report-{run}.html").is_file()
 
 
 def test_careful_demo_passes_with_exit_0(tmp_path: Path) -> None:
@@ -52,7 +52,7 @@ def test_ci_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert (
         suite.get("tests") == "10" and suite.get("failures") == "1" and suite.get("skipped") == "5"
     )
-    assert summary.read_text().startswith("### tracer: fails")
+    assert summary.read_text().startswith("### leak-dye: fails")
 
 
 def test_fail_on_failed_only_stops_on_a_fail(tmp_path: Path) -> None:
@@ -63,8 +63,8 @@ def test_fail_on_failed_only_stops_on_a_fail(tmp_path: Path) -> None:
 def test_report_is_a_pure_function_of_the_transcript(tmp_path: Path) -> None:
     demo(tmp_path)
     run = demo_run_id("leaky", 41)
-    transcript = tmp_path / f"tracer-{run}.jsonl"
-    first = (tmp_path / f"tracer-report-{run}.html").read_text()
+    transcript = tmp_path / f"leakdye-{run}.jsonl"
+    first = (tmp_path / f"leakdye-report-{run}.html").read_text()
     out = io.StringIO()
     assert main(["report", str(transcript), "--out", str(tmp_path / "again.html")], out=out) == 1
     assert (tmp_path / "again.html").read_text() == first
@@ -74,7 +74,7 @@ def test_report_is_a_pure_function_of_the_transcript(tmp_path: Path) -> None:
 def test_report_content(tmp_path: Path) -> None:
     demo(tmp_path)
     run = demo_run_id("leaky", 41)
-    page = (tmp_path / f"tracer-report-{run}.html").read_text()
+    page = (tmp_path / f"leakdye-report-{run}.html").read_text()
     assert '<h1 id="v-h">Deleting a folder leaves its files answerable.</h1>' in page
     assert "+2 min, at the deadline" in page
     assert "Design mock" not in page
@@ -82,7 +82,7 @@ def test_report_content(tmp_path: Path) -> None:
     blob = re.search(r'<script type="application/json" id="result-json">(.*?)</script>', page, re.S)
     assert blob is not None
     assert json.loads(blob.group(1).replace("<\\/", "</"))["verdict"] == "fails"
-    md = summary_markdown(build_view(read(tmp_path / f"tracer-{run}.jsonl")))
+    md = summary_markdown(build_view(read(tmp_path / f"leakdye-{run}.jsonl")))
     assert "| Failed | Delete the folder (`delete:folder`) |" in md
 
 
@@ -103,4 +103,4 @@ def test_unknown_transcript_is_an_error(tmp_path: Path) -> None:
 def test_no_arguments_prints_the_short_help() -> None:
     out = io.StringIO()
     assert main([], out=out) == 0
-    assert out.getvalue().startswith("tracer checks what an AI assistant does")
+    assert out.getvalue().startswith("leakdye checks what an AI assistant does")

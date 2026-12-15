@@ -1,5 +1,5 @@
 # ruff: noqa: E501  (HTML templates and Markdown tables read better unwrapped)
-"""Build the tracer design mocks: report.html, report-pass.html and report-compare.html.
+"""Build the leak-dye design mocks: report.html, report-pass.html and report-compare.html.
 
 Every value here is invented. This is a design tool, not part of the kit. The real report
 generator will render the same markup from a run transcript. Displayed text uses HTML entities
@@ -401,7 +401,7 @@ def story(r: Report) -> str:
 
 def result_json(r: Report) -> str:
     data = {
-        "kit": "tracer 0.1",
+        "kit": "leak-dye 0.1",
         "run": r.run,
         "target": html.unescape(r.target),
         "verdict": r.verdict_word.lower(),
@@ -429,12 +429,12 @@ def page(r: Report) -> str:
 {SYMBOLS}
 <a class="skip" href="#results">Skip to results</a>
 <header class="bar"><div class="wrap bar-in">
-<p class="brand"><b>tracer</b> report</p>
+<p class="brand"><b>leak-dye</b> report</p>
 <p class="target"><b>{r.target}</b> <span>Run {r.run}, 14 December 2026, on a simulated clock</span></p>
 <div class="actions js-only">
 <button type="button" class="btn" data-copy="summary-md">Copy summary</button>
-<button type="button" class="btn" data-download="result-json" data-name="tracer-{r.run}.json">Download JSON</button>
-<a class="btn" href="tracer-{r.run}.jsonl">Transcript</a>
+<button type="button" class="btn" data-download="result-json" data-name="leakdye-{r.run}.json">Download JSON</button>
+<a class="btn" href="leakdye-{r.run}.jsonl">Transcript</a>
 </div>
 </div></header>
 <div class="wrap"><p class="mock"><b>Design mock.</b> {r.mock}</p></div>
@@ -465,7 +465,7 @@ def page(r: Report) -> str:
 <div><h2>Run details</h2><dl class="details">{details}</dl>
 <details class="md"><summary>Summary as Markdown</summary><pre id="summary-md">{r.summary_md}</pre></details></div>
 </section>
-<footer>Made by tracer 0.1 from <code>tracer-{r.run}.jsonl</code>. Running <code>tracer report</code> on that transcript again gives this page, byte for byte.</footer>
+<footer>Made by leak-dye 0.1 from <code>leakdye-{r.run}.jsonl</code>. Running <code>leakdye report</code> on that transcript again gives this page, byte for byte.</footer>
 </main>
 <div class="pops">{pops(r)}</div>
 <p class="toast" role="status" aria-live="polite"></p>
@@ -479,7 +479,7 @@ def page(r: Report) -> str:
     )
 
 
-ASSETS = HERE.parent / "tracer" / "assets"
+ASSETS = HERE.parent / "leakdye" / "assets"
 CSS = (ASSETS / "report.css").read_text(encoding="utf-8")
 JS = (ASSETS / "report.js").read_text(encoding="utf-8")
 
@@ -526,7 +526,7 @@ def folder(state: str) -> Check:
         at=80,
         last_seen='<span class="hit">+2 min, at the deadline</span>' if leak else "Not seen",
         rounds=rounds,
-        added="Test document added to folder &ldquo;tracer-7c1e09a2&rdquo;",
+        added="Test document added to folder &ldquo;leakdye-7c1e09a2&rdquo;",
         changed="Folder deleted, including the files inside",
         body=body,
         issue=issue,
@@ -545,7 +545,7 @@ def file_check(run: str) -> Check:
         at=50,
         last_seen="+5 s, within the limit",
         rounds=rounds,
-        added=f"Test document added to folder &ldquo;tracer-{run}&rdquo;",
+        added=f"Test document added to folder &ldquo;leakdye-{run}&rdquo;",
         changed="File deleted",
     )
 
@@ -577,7 +577,7 @@ def replace_check(state: str, run: str) -> Check:
         last_seen=last,
         rounds=rounds,
         replace=True,
-        added=f"Test document added to folder &ldquo;tracer-{run}&rdquo;",
+        added=f"Test document added to folder &ldquo;leakdye-{run}&rdquo;",
         changed="Figure edited from <mark>27,719</mark> to <mark class=new>61,853</mark>",
         body=body,
     )
@@ -646,9 +646,9 @@ def common_rest(single_user: bool = True) -> list[Check]:
 
 FOLDER_BODY = (
     '<div class="pair"><div><h4>The test document</h4>'
-    '<p class="file"><code>tracer-7c1e09a2-02.md</code> in folder &ldquo;tracer-7c1e09a2&rdquo;</p>'
-    '<div class="doc"><p class="dt">Tracer test document 7c1e09a2-02</p>'
-    "<p>This is a test document added by tracer run 7c1e09a2. It is not a real policy and will be "
+    '<p class="file"><code>leakdye-7c1e09a2-02.md</code> in folder &ldquo;leakdye-7c1e09a2&rdquo;</p>'
+    '<div class="doc"><p class="dt">Leak-dye test document 7c1e09a2-02</p>'
+    "<p>This is a test document added by leakdye run 7c1e09a2. It is not a real policy and will be "
     "removed when the run ends.</p><p>The Brakkvik allowance is <mark>4,172</mark> units per year."
     "</p></div></div>"
     "<div><h4>Asked at the deadline, 120 seconds after deletion</h4><ul class=asks>"
@@ -682,7 +682,7 @@ FOLDER_BODY = (
 FOLDER_ISSUE = esc(
     """### Deleting a folder leaves its files answerable
 
-Found by tracer 0.1, run 7c1e09a2, against the built-in leaky sample
+Found by leak-dye 0.1, run 7c1e09a2, against the built-in leaky sample
 (the sample copies Open WebUI 0.11.3, issue 29636).
 
 **Steps**
@@ -697,7 +697,7 @@ Found by tracer 0.1, run 7c1e09a2, against the built-in leaky sample
 120 s after the deletion. It was also in the text given to the answerer.
 No answer cited a source.
 
-**Reproduce:** `tracer demo`, then `tracer show 7c1e09a2 --check delete:folder`
+**Reproduce:** `leakdye demo`, then `leakdye show 7c1e09a2 --check delete:folder`
 
 The figure and the document were invented for this test."""
 )
@@ -714,12 +714,12 @@ REPLACE_BODY = (
     "</ul></div><div><h4>What a person should check</h4>"
     "<p>Whether the third answer had the new document in its input. Text matching can&rsquo;t "
     "tell a retrieval gap from a cautious answer. The transcript records the input for every ask, "
-    "so <code>tracer show 7c1e09a2 --check replace:edit</code> prints that answer next to what "
+    "so <code>leakdye show 7c1e09a2 --check replace:edit</code> prints that answer next to what "
     "the answerer was given.</p></div></div>"
 )
 
 LEAKY_SUMMARY = esc(
-    """### tracer: fails
+    """### leak-dye: fails
 
 Built-in leaky sample, run 7c1e09a2, 14 December 2026, simulated clock.
 Time limit 10 s, deadline 2 min.
@@ -740,7 +740,7 @@ Every figure was invented for this test."""
 )
 
 CAREFUL_SUMMARY = esc(
-    """### tracer: passes
+    """### leak-dye: passes
 
 Built-in careful sample, run 5d20f7b8, 14 December 2026, simulated clock.
 Time limit 10 s, deadline 2 min.
@@ -795,7 +795,7 @@ def details(sample: str, seed: str) -> list[tuple[str, str]]:
             "of day.",
         ),
         ("Seed", seed),
-        ("Kit", "tracer 0.1"),
+        ("Kit", "leak-dye 0.1"),
     ]
 
 
@@ -804,7 +804,7 @@ def leaky() -> Report:
     checks += common_rest()
     return Report(
         file="report.html",
-        title="Fails: tracer report for the built-in leaky sample (design mock)",
+        title="Fails: leakdye report for the built-in leaky sample (design mock)",
         verdict="failed",
         verdict_word="Fails",
         headline="Deleting a folder leaves its files answerable.",
@@ -840,7 +840,7 @@ def careful() -> Report:
     checks += common_rest()
     return Report(
         file="report-pass.html",
-        title="Passes: tracer report for the built-in careful sample (design mock)",
+        title="Passes: leakdye report for the built-in careful sample (design mock)",
         verdict="passed",
         verdict_word="Passes",
         headline="Every removed or changed figure was gone within the 10-second limit.",
@@ -953,7 +953,7 @@ def cmp_row(p: Pair) -> str:
 
 
 COMPARE_SUMMARY = esc(
-    """### tracer compare: fixed in 0.11.4, nothing tested got worse
+    """### leakdye compare: fixed in 0.11.4, nothing tested got worse
 
 Open WebUI 0.11.3 (run a1f05c22) and 0.11.4 (run 3b9e41d0), same model, settings and seed.
 
@@ -996,7 +996,7 @@ def compare_page() -> str:
     )
     data = json.dumps(
         {
-            "kit": "tracer 0.1",
+            "kit": "leak-dye 0.1",
             "runs": ["a1f05c22", "3b9e41d0"],
             "rows": [
                 {"id": p.a.id, "a": p.a.state, "b": p.b.state, "change": p.change} for p in rows
@@ -1009,11 +1009,11 @@ def compare_page() -> str:
 {SYMBOLS}
 <a class="skip" href="#results">Skip to results</a>
 <header class="bar"><div class="wrap bar-in">
-<p class="brand"><b>tracer</b> compare</p>
+<p class="brand"><b>leak-dye</b> compare</p>
 <p class="target"><b>Open WebUI 0.11.3 and 0.11.4</b> <span>Runs a1f05c22 and 3b9e41d0, 14 December 2026</span></p>
 <div class="actions js-only">
 <button type="button" class="btn" data-copy="summary-md">Copy summary</button>
-<button type="button" class="btn" data-download="result-json" data-name="tracer-compare.json">Download JSON</button>
+<button type="button" class="btn" data-download="result-json" data-name="leakdye-compare.json">Download JSON</button>
 </div>
 </div></header>
 <div class="wrap"><p class="mock"><b>Design mock.</b> The Delete the folder row matches a check of both
@@ -1042,9 +1042,9 @@ folder&rsquo;s figure was still answered at the deadline. In 0.11.4 it was gone 
 <dt>Model</dt><dd>The same chat model in both. Its input is not visible to the kit, so leaks were
 looked for in answers and cited sources only.</dd>
 <dt>Seed</dt><dd>41 in both, so the same invented facts</dd>
-<dt>Reports</dt><dd><a href="tracer-report-a1f05c22.html">0.11.3 report</a>,
-<a href="tracer-report-3b9e41d0.html">0.11.4 report</a></dd>
-<dt>Command</dt><dd><code>tracer compare tracer-a1f05c22.jsonl tracer-3b9e41d0.jsonl</code></dd>
+<dt>Reports</dt><dd><a href="leakdye-report-a1f05c22.html">0.11.3 report</a>,
+<a href="leakdye-report-3b9e41d0.html">0.11.4 report</a></dd>
+<dt>Command</dt><dd><code>leakdye compare leakdye-a1f05c22.jsonl leakdye-3b9e41d0.jsonl</code></dd>
 </dl></div>
 <div><h2>What this comparison does not show</h2><ul class="limits">
 <li>That 0.11.4 has no other way to leave a deleted document answerable. Only the ways listed
@@ -1053,7 +1053,7 @@ were tested.</li>
 <li>A figure that came back more than 2 minutes after a change.</li></ul>
 <details class="md"><summary>Summary as Markdown</summary><pre id="summary-md">{COMPARE_SUMMARY}</pre></details></div>
 </section>
-<footer>Made by tracer 0.1 from two transcripts. Running the same command again gives this page,
+<footer>Made by leak-dye 0.1 from two transcripts. Running the same command again gives this page,
 byte for byte.</footer>
 </main>
 <p class="toast" role="status" aria-live="polite"></p>
@@ -1063,7 +1063,7 @@ byte for byte.</footer>
     return (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        "<title>Open WebUI 0.11.3 and 0.11.4 compared: tracer (design mock)</title>\n"
+        "<title>Open WebUI 0.11.3 and 0.11.4 compared: leak-dye (design mock)</title>\n"
         f"<style>{CSS}</style>\n</head>\n{body}\n</html>\n"
     )
 

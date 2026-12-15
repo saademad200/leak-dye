@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from tracer.adapters.base import AdapterError
-from tracer.adapters.openwebui import OpenWebUI, OpenWebUIError
+from leakdye.adapters.base import AdapterError
+from leakdye.adapters.openwebui import OpenWebUI, OpenWebUIError
 
 Seen = list[tuple[str, str, dict[str, str], bytes]]
 
@@ -85,12 +85,12 @@ def test_sign_up_keeps_the_token_and_sends_it(server: tuple[OpenWebUI, Seen]) ->
 
 def test_upload_is_multipart_and_waits_for_processing(server: tuple[OpenWebUI, Seen]) -> None:
     client, seen = server
-    assert client.upload("tracer-x-01.md", "# Title\nThe value is 4,172.") == "file-1"
+    assert client.upload("leakdye-x-01.md", "# Title\nThe value is 4,172.") == "file-1"
     method, path, headers, body = seen[-1]
     assert method == "POST"
     assert "process_in_background=false" in path
     assert headers["Content-Type"].startswith("multipart/form-data; boundary=")
-    assert b'filename="tracer-x-01.md"' in body and b"The value is 4,172." in body
+    assert b'filename="leakdye-x-01.md"' in body and b"The value is 4,172." in body
 
 
 def test_folder_delete_also_deletes_its_files(server: tuple[OpenWebUI, Seen]) -> None:
@@ -110,7 +110,7 @@ def test_ask_attaches_the_collection_and_lists_sources_once(
     server: tuple[OpenWebUI, Seen],
 ) -> None:
     client, seen = server
-    reply = client.ask("tracer-standin", "What is the Brakkvik allowance?", "kb-1")
+    reply = client.ask("leakdye-standin", "What is the Brakkvik allowance?", "kb-1")
     sent = json.loads(seen[-1][3])
     assert sent["files"] == [{"type": "collection", "id": "kb-1"}]
     assert sent["stream"] is False
@@ -121,7 +121,7 @@ def test_ask_attaches_the_collection_and_lists_sources_once(
 
 def test_ask_turns_a_server_error_into_an_error_reply(server: tuple[OpenWebUI, Seen]) -> None:
     client, _ = server
-    reply = client.ask("tracer-standin", "boom", "kb-1")
+    reply = client.ask("leakdye-standin", "boom", "kb-1")
     assert reply.text == "" and reply.sources == ()
     assert reply.error is not None and "HTTP 500" in reply.error
 

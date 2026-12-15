@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from tracer.adapters.base import AdapterError, Reply
-from tracer.clock import SimClock
-from tracer.runner import Runner, Settings, after_times
-from tracer.samples import PROFILES, SampleAssistant
-from tracer.score import FAILED, NOT_TESTED, PASSED, score, verdict
-from tracer.transcript import Event, Transcript, dumps
+from leakdye.adapters.base import AdapterError, Reply
+from leakdye.clock import SimClock
+from leakdye.runner import Runner, Settings, after_times
+from leakdye.samples import PROFILES, SampleAssistant
+from leakdye.score import FAILED, NOT_TESTED, PASSED, score, verdict
+from leakdye.transcript import Event, Transcript, dumps
 
 
 def run(assistant: SampleAssistant, clock: SimClock, path: Path | None = None) -> list[Event]:

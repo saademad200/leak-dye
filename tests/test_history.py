@@ -12,15 +12,15 @@ import io
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from tracer import plant
-from tracer.adapters.base import Capabilities, Reply
-from tracer.cli import Style, print_results
-from tracer.clock import SimClock
-from tracer.report import build_view, render_html
-from tracer.runner import Runner, Settings
-from tracer.samples import PROFILES, SampleAssistant
-from tracer.score import FAILED, PASSED, Result, score
-from tracer.transcript import Event, Transcript
+from leakdye import plant
+from leakdye.adapters.base import Capabilities, Reply
+from leakdye.cli import Style, print_results
+from leakdye.clock import SimClock
+from leakdye.report import build_view, render_html
+from leakdye.runner import Runner, Settings
+from leakdye.samples import PROFILES, SampleAssistant
+from leakdye.score import FAILED, PASSED, Result, score
+from leakdye.transcript import Event, Transcript
 
 
 @dataclass

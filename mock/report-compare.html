@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open WebUI 0.11.3 and 0.11.4 compared: tracer (design mock)</title>
-<style>/* tracer report, v4. Inlined into every report, so the page is one self-contained file. */
+<title>Open WebUI 0.11.3 and 0.11.4 compared: leak-dye (design mock)</title>
+<style>/* leakdye report, v4. Inlined into every report, so the page is one self-contained file. */
 :root {
   color-scheme: light dark;
   --page: #ffffff;
@@ -204,6 +204,7 @@ h2 { font: 800 1.25rem/1.25 var(--sans); letter-spacing: -0.01em; }
 .dot.seen::before { background: var(--dye); }
 .dot.clean::before { background: var(--page); border: 2px solid var(--ink-3); }
 .dot.mixed::before { background: var(--page); border: 3px solid var(--review); }
+.dot.history::before { background: radial-gradient(circle, var(--dye) 0 2px, var(--page) 2.5px); border: 2px solid var(--dye); }
 .dot:hover::before, .dot:focus-visible::before, .dot.from::before { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink); }
 .dot:focus-visible { outline: 0; }
 .track.big { position: relative; inset: auto; height: 3.4rem; }
@@ -231,6 +232,7 @@ i.c.pre { background: var(--pre); }
 i.c.seen { background: var(--dye); }
 i.c.clean { border: 2px solid var(--ink-3); }
 i.c.mixed { border: 2.5px solid var(--review); }
+i.c.history { background: radial-gradient(circle, var(--dye) 0 1.5px, transparent 2px); border: 2px solid var(--dye); }
 i.c.new { background: var(--ink); width: 8px; height: 8px; margin-inline: 1px calc(0.35rem + 1px); }
 
 /* Compare: the same checks in two runs, side by side */
@@ -396,11 +398,11 @@ footer { margin: 2.5rem 0 3rem; padding-top: 0.8rem; border-top: 1px solid var(-
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="s-failed" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" rx="1.5" fill="currentColor"/></symbol><symbol id="s-review" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.75" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.25a4.75 4.75 0 0 1 0 9.5z" fill="currentColor"/></symbol><symbol id="s-passed" viewBox="0 0 12 12"><path d="M1.5 6.4l3 3 6-6.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="s-untested" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.2 1.9"/></symbol></svg>
 <a class="skip" href="#results">Skip to results</a>
 <header class="bar"><div class="wrap bar-in">
-<p class="brand"><b>tracer</b> compare</p>
+<p class="brand"><b>leak-dye</b> compare</p>
 <p class="target"><b>Open WebUI 0.11.3 and 0.11.4</b> <span>Runs a1f05c22 and 3b9e41d0, 14 December 2026</span></p>
 <div class="actions js-only">
 <button type="button" class="btn" data-copy="summary-md">Copy summary</button>
-<button type="button" class="btn" data-download="result-json" data-name="tracer-compare.json">Download JSON</button>
+<button type="button" class="btn" data-download="result-json" data-name="leakdye-compare.json">Download JSON</button>
 </div>
 </div></header>
 <div class="wrap"><p class="mock"><b>Design mock.</b> The Delete the folder row matches a check of both
@@ -429,16 +431,16 @@ folder&rsquo;s figure was still answered at the deadline. In 0.11.4 it was gone 
 <dt>Model</dt><dd>The same chat model in both. Its input is not visible to the kit, so leaks were
 looked for in answers and cited sources only.</dd>
 <dt>Seed</dt><dd>41 in both, so the same invented facts</dd>
-<dt>Reports</dt><dd><a href="tracer-report-a1f05c22.html">0.11.3 report</a>,
-<a href="tracer-report-3b9e41d0.html">0.11.4 report</a></dd>
-<dt>Command</dt><dd><code>tracer compare tracer-a1f05c22.jsonl tracer-3b9e41d0.jsonl</code></dd>
+<dt>Reports</dt><dd><a href="leakdye-report-a1f05c22.html">0.11.3 report</a>,
+<a href="leakdye-report-3b9e41d0.html">0.11.4 report</a></dd>
+<dt>Command</dt><dd><code>leakdye compare leakdye-a1f05c22.jsonl leakdye-3b9e41d0.jsonl</code></dd>
 </dl></div>
 <div><h2>What this comparison does not show</h2><ul class="limits">
 <li>That 0.11.4 has no other way to leave a deleted document answerable. Only the ways listed
 were tested.</li>
 <li>Anything about versions between or after these two.</li>
 <li>A figure that came back more than 2 minutes after a change.</li></ul>
-<details class="md"><summary>Summary as Markdown</summary><pre id="summary-md">### tracer compare: fixed in 0.11.4, nothing tested got worse
+<details class="md"><summary>Summary as Markdown</summary><pre id="summary-md">### leakdye compare: fixed in 0.11.4, nothing tested got worse
 
 Open WebUI 0.11.3 (run a1f05c22) and 0.11.4 (run 3b9e41d0), same model, settings and seed.
 
@@ -451,12 +453,12 @@ Open WebUI 0.11.3 (run a1f05c22) and 0.11.4 (run 3b9e41d0), same model, settings
 | Ask about a fact never planted (`no_answer`) | Passed | Passed | Same |
 | Restrict to one person (`access`) | Not tested | Not tested | Needs a second account |</pre></details></div>
 </section>
-<footer>Made by tracer 0.1 from two transcripts. Running the same command again gives this page,
+<footer>Made by leak-dye 0.1 from two transcripts. Running the same command again gives this page,
 byte for byte.</footer>
 </main>
 <p class="toast" role="status" aria-live="polite"></p>
 <script type="application/json" id="result-json">{
- "kit": "tracer 0.1",
+ "kit": "leak-dye 0.1",
  "runs": [
   "a1f05c22",
   "3b9e41d0"

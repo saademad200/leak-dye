@@ -1,4 +1,4 @@
-"""The Open WebUI adapter driven by the real runner and the `tracer` command, against an
+"""The Open WebUI adapter driven by the real runner and the `leakdye` command, against an
 in-memory fake of Open WebUI (tests/fake_openwebui.py) on a simulated clock. No network."""
 
 from __future__ import annotations
@@ -10,18 +10,18 @@ from pathlib import Path
 import pytest
 from fake_openwebui import FakeOpenWebUI
 
-import tracer.cli as cli
-from tracer.adapters import available
-from tracer.adapters.base import Target
-from tracer.adapters.openwebui import OpenWebUIAdapter, connect
-from tracer.clock import SimClock
-from tracer.runner import Runner, Settings
-from tracer.score import FAILED, NOT_TESTED, PASSED, score
-from tracer.transcript import Transcript, read
+import leakdye.cli as cli
+from leakdye.adapters import available
+from leakdye.adapters.base import Target
+from leakdye.adapters.openwebui import OpenWebUIAdapter, connect
+from leakdye.clock import SimClock
+from leakdye.runner import Runner, Settings
+from leakdye.score import FAILED, NOT_TESTED, PASSED, score
+from leakdye.transcript import Transcript, read
 
 
 def adapter(fake: FakeOpenWebUI, log: Path | None = None) -> OpenWebUIAdapter:
-    return OpenWebUIAdapter(fake, "tracer-standin", fake.version_text, log)
+    return OpenWebUIAdapter(fake, "leakdye-standin", fake.version_text, log)
 
 
 def run(a: OpenWebUIAdapter) -> list[dict[str, object]]:
@@ -82,14 +82,14 @@ def test_cleanup_leaves_nothing_even_when_folders_leak() -> None:
 def test_cleanup_from_a_fresh_process_finds_the_run_by_name() -> None:
     fake = FakeOpenWebUI()
     first = adapter(fake)
-    first.add(_doc(), "file", "tracer-feed1234-01")
+    first.add(_doc(), "file", "leakdye-feed1234-01")
     other = adapter(fake)  # a new process after a crash knows only the run id
     assert other.cleanup("feed1234") == []
     assert fake.kbs == {} and fake.files_ == {}
 
 
 def _doc():  # type: ignore[no-untyped-def]
-    from tracer.plant import FactMaker, make_document
+    from leakdye.plant import FactMaker, make_document
 
     return make_document("feed1234", 1, FactMaker(43).fact())
 
@@ -97,7 +97,7 @@ def _doc():  # type: ignore[no-untyped-def]
 def test_the_earlier_conversation_resends_its_history() -> None:
     fake = FakeOpenWebUI()
     a = adapter(fake)
-    a.add(_doc(), "file", "tracer-feed1234-01")
+    a.add(_doc(), "file", "leakdye-feed1234-01")
     first = a.ask("What is it?", None)
     a.ask("And again?", first.conversation)
     chats = [b for m, p, b in fake.sent if p == "/api/chat/completions"]
@@ -106,7 +106,7 @@ def test_the_earlier_conversation_resends_its_history() -> None:
 
 
 def test_connect_needs_a_token_and_a_model() -> None:
-    with pytest.raises(Exception, match="TRACER_TOKEN"):
+    with pytest.raises(Exception, match="LEAKDYE_TOKEN"):
         connect(Target(url="http://127.0.0.1:9", model="m"))
     with pytest.raises(Exception, match="--model"):
         connect(Target(url="http://127.0.0.1:9", token="t"))
@@ -117,7 +117,7 @@ def test_connect_needs_a_token_and_a_model() -> None:
 
 @pytest.fixture
 def fake_target(monkeypatch: pytest.MonkeyPatch) -> dict[str, FakeOpenWebUI]:
-    """`tracer run|doctor|cleanup openwebui` reach the fake, on a simulated clock."""
+    """`leakdye run|doctor|cleanup openwebui` reach the fake, on a simulated clock."""
     made: dict[str, FakeOpenWebUI] = {}
 
     def load(name: str):  # type: ignore[no-untyped-def]
@@ -134,7 +134,7 @@ def fake_target(monkeypatch: pytest.MonkeyPatch) -> dict[str, FakeOpenWebUI]:
     return made
 
 
-ARGS = ["openwebui", "--url", "http://fake", "--model", "tracer-standin"]
+ARGS = ["openwebui", "--url", "http://fake", "--model", "leakdye-standin"]
 
 
 def test_run_refuses_without_confirmation_when_not_interactive(
@@ -153,11 +153,11 @@ def test_run_writes_the_report_and_exits_1_on_a_leak(
     assert code == 1
     text = out.getvalue()
     assert "Testing Open WebUI 0.11.9" in text and "removed delete:folder" in text
-    transcript = next(tmp_path.glob("tracer-*.jsonl"))
+    transcript = next(tmp_path.glob("leakdye-*.jsonl"))
     run_event = read(transcript)[0]
     assert run_event["confirmed"] == "--yes" and run_event["clock"] == "simulated"
     assert "tok" not in transcript.read_text()  # the token never reaches the transcript
-    assert next(tmp_path.glob("tracer-report-*.html")).is_file()
+    assert next(tmp_path.glob("leakdye-report-*.html")).is_file()
 
 
 def test_doctor_reports_readiness_and_a_missing_model(
@@ -182,14 +182,14 @@ def test_cleanup_command(fake_target: dict[str, FakeOpenWebUI]) -> None:
 def test_an_unknown_adapter_or_missing_token_is_an_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("TRACER_TOKEN", raising=False)
+    monkeypatch.delenv("LEAKDYE_TOKEN", raising=False)
     assert cli.main(["doctor", *ARGS], out=io.StringIO()) == 4
     assert cli.main(["doctor", "nosuch", "--url", "http://x"], out=io.StringIO()) == 4
 
 
 def _transcript(tmp_path: Path, name: str, leaky: bool, version: str) -> Path:
     fake = FakeOpenWebUI(leaky_folders=leaky, version_text=version)
-    path = tmp_path / f"tracer-{name}.jsonl"
+    path = tmp_path / f"leakdye-{name}.jsonl"
     clock = SimClock()
     with Transcript(path) as t:
         Runner(adapter(fake), clock, t, Settings(name, 43, "2026-12-15")).run()
@@ -202,7 +202,7 @@ def test_compare_fixed_then_worse(tmp_path: Path) -> None:
     out = io.StringIO()
     assert cli.main(["compare", str(old), str(new)], out=out) == 0
     assert "Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse." in out.getvalue()
-    page = (tmp_path / "tracer-compare-aaaa0001-bbbb0002.html").read_text()
+    page = (tmp_path / "leakdye-compare-aaaa0001-bbbb0002.html").read_text()
     assert "Both runs used seed 43, so they planted the same invented facts." in page
     assert "Deleting the folder: failed in 0.11.3 (last seen +2 min, at the deadline)" in page
     blob = page.split('id="result-json">', 1)[1].split("</script>", 1)[0]
@@ -212,7 +212,7 @@ def test_compare_fixed_then_worse(tmp_path: Path) -> None:
     assert (folder["a"], folder["b"], folder["change"]) == ("failed", "passed", "fixed")
     again = io.StringIO()
     assert cli.main(["compare", str(old), str(new)], out=again) == 0
-    assert (tmp_path / "tracer-compare-aaaa0001-bbbb0002.html").read_text() == page
+    assert (tmp_path / "leakdye-compare-aaaa0001-bbbb0002.html").read_text() == page
     back = io.StringIO()
     assert cli.main(["compare", str(new), str(old)], out=back) == 1
     assert "Deleting the folder got worse in 0.11.3." in back.getvalue()

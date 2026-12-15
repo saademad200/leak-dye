@@ -5,8 +5,8 @@ every way of removing a document with its result, and the actions you take next.
 stays. Hydrologists find a leak by adding dye upstream and looking for it downstream, so here the
 dye marks a planted value wherever it turns up, and nothing else.
 
-Since 2026-12-15 the kit renders real reports with this design (`tracer/report.py`, from a
-transcript; `tracer/compare.py`, from two). The mocks below stay as the design reference.
+Since 2026-12-15 the kit renders real reports with this design (`leakdye/report.py`, from a
+transcript; `leakdye/compare.py`, from two). The mocks below stay as the design reference.
 
 ## Files
 
@@ -16,7 +16,7 @@ transcript; `tracer/compare.py`, from two). The mocks below stay as the design r
 | `report-pass.html` | Passes: the built-in careful sample |
 | `report-compare.html` | Two runs side by side: Open WebUI 0.11.3 and 0.11.4. Only the folder row was checked by hand; the other cells are illustrative |
 | `terminal.html` | Help, the demo, doctor, dry run, a real run with progress, Ctrl-C, compare, CI, exit codes |
-| `tracer/assets/report.css`, `report.js` | Inlined into every report, mock or real, so each report stays one file |
+| `leakdye/assets/report.css`, `report.js` | Inlined into every report, mock or real, so each report stays one file |
 | `build_mocks.py` | Builds the three report mocks from invented data (`python3 -I mock/build_mocks.py`). A design tool, not part of the kit |
 
 ## Tokens
@@ -118,7 +118,7 @@ by hashing two builds).
 
 One row per check, both runs side by side with their tracks, and a change column: Fixed, Worse,
 Same, Not tested in either. The headline is the change ("Deleting a folder works in 0.11.4.
-Nothing tested got worse."). `tracer compare` exits 1 when anything got worse, so it can guard an upgrade.
+Nothing tested got worse."). `leakdye compare` exits 1 when anything got worse, so it can guard an upgrade.
 
 ## Terminal
 
@@ -127,7 +127,7 @@ Nothing tested got worse."). `tracer compare` exits 1 when anything got worse, s
   keeps the marks and words.
 - Help names the first commands, and where the Open WebUI key comes from (API keys are off by
   default: `ENABLE_API_KEYS`).
-- `tracer doctor` only reads. It reports the version, the key, permissions, the chat model, a
+- `leakdye doctor` only reads. It reports the version, the key, permissions, the chat model, a
   second account, the ways the adapter will test, and known issues for that version.
 - `--dry-run` lists the documents and figures it would plant, what it would change, and the
   number of questions and time.
@@ -135,7 +135,7 @@ Nothing tested got worse."). `tracer compare` exits 1 when anything got worse, s
   then shows progress on stderr, one redrawn line per check. Without a terminal, one line per
   round.
 - Ctrl-C removes what the run added, lists it, and exits 130. A second Ctrl-C quits at once, and
-  `tracer cleanup <run>` removes what the transcript says was added. There is no resume: a watch
+  `leakdye cleanup <run>` removes what the transcript says was added. There is no resume: a watch
   with a gap in it can't be scored honestly.
 - CI: `--junit`, `--json`, the Markdown summary into `$GITHUB_STEP_SUMMARY`, `--yes` to skip the
   confirmation. Exit codes 0 passes, 1 fails, 2 needs review, 3 not tested, 4 error, 130
@@ -143,8 +143,8 @@ Nothing tested got worse."). `tracer compare` exits 1 when anything got worse, s
 
 ## Not decided here
 
-- The name and mark. The bar keeps a plain-text slot, "tracer".
-- The README's first screen: a recording of `tracer demo`, a screenshot of the matrix and the
+- The name and mark. The bar keeps a plain-text slot, "leak-dye".
+- The README's first screen: a recording of `leakdye demo`, a screenshot of the matrix and the
   0.11.3/0.11.4 table, once the kit runs for real.
 
 ## Rejected

@@ -8,12 +8,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from tracer.score import FAILED, NOT_TESTED, PASSED, REVIEW, score, verdict
-from tracer.transcript import FORMAT, Event
+from leakdye.score import FAILED, NOT_TESTED, PASSED, REVIEW, score, verdict
+from leakdye.transcript import FORMAT, Event
 
 V, W, X = 4172, 61853, 27719  # planted values
-FILE = "tracer-ab12cd34-01.md"
-TITLE = "Tracer test document ab12cd34-01"
+FILE = "leakdye-ab12cd34-01.md"
+TITLE = "Leak-dye test document ab12cd34-01"
 
 
 def run(limit_s: float = 10.0) -> Event:

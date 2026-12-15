@@ -20,7 +20,7 @@ from xml.sax.saxutils import quoteattr
 from .checks import info
 from .score import FAILED, NOT_TESTED, PASSED, REVIEW, Result, from_history, look, score, verdict
 from .text import number_spans
-from .transcript import Event
+from .transcript import Event, kit_name
 
 STATE = {PASSED: "passed", FAILED: "failed", REVIEW: "review", NOT_TESTED: "untested"}
 LABEL = {
@@ -70,7 +70,7 @@ SYMBOLS = (
 
 
 def _asset(name: str) -> str:
-    return files("tracer").joinpath("assets").joinpath(name).read_text(encoding="utf-8")
+    return files("leakdye").joinpath("assets").joinpath(name).read_text(encoding="utf-8")
 
 
 def esc(s: str) -> str:
@@ -693,7 +693,7 @@ def _body(view: View, c: CheckView, evs: list[Event]) -> str:
             out += (
                 '<div class="pair"><div><h4>What a person should check</h4>'
                 f"<p>{esc(c.summary)} Text matching can&rsquo;t settle this on its own. "
-                f"<code>tracer show {view.run_id} --check {c.id}</code> prints every answer next to "
+                f"<code>leakdye show {view.run_id} --check {c.id}</code> prints every answer next to "
                 "what the answerer was given.</p></div></div>"
             )
         return out
@@ -738,7 +738,7 @@ def _issue(view: View, c: CheckView) -> str:
     tail = "up to the deadline" if f.get("at_deadline") else f"until {seen:g} s after the {c.noun}"
     text = f"""### {ci.headline}
 
-Found by {view.run.get("kit", "tracer")}, run {view.run_id}, against {target}.
+Found by {kit_name(view.run)}, run {view.run_id}, against {target}.
 
 **Steps**
 1. Add a document holding a unique figure ({c.value:,}).
@@ -750,7 +750,7 @@ Found by {view.run.get("kit", "tracer")}, run {view.run_id}, against {target}.
 
 **Actual:** the figure was still given {tail} ({r.ans} of {r.n} answers in the last round). Found in: {where}.
 
-**Reproduce:** `tracer show {view.run_id} --check {c.id}`
+**Reproduce:** `leakdye show {view.run_id} --check {c.id}`
 
 The figure and the document were invented for this test."""
     return esc(text)
@@ -926,7 +926,7 @@ def summary_markdown(view: View) -> str:
     run = view.run
     clock_word = "simulated clock" if run.get("clock") == "simulated" else "real clock"
     lines = [
-        f"### tracer: {word.lower()}",
+        f"### leak-dye: {word.lower()}",
         "",
         f"{run.get('target', '')}, run {view.run_id}, {long_date(str(run.get('started', '')))}, {clock_word}.",
         f"Time limit {view.axis.limit:g} s, deadline {secs(view.axis.hi)}.",
@@ -949,7 +949,7 @@ def summary_markdown(view: View) -> str:
 def result_data(view: View) -> dict[str, object]:
     run = view.run
     return {
-        "kit": run.get("kit", "tracer"),
+        "kit": run.get("kit", "leak-dye"),
         "run": view.run_id,
         "started": run.get("started"),
         "target": run.get("target"),
@@ -990,10 +990,10 @@ def junit_xml(view: View) -> str:
             inner = f'<failure type="needs-review" message={reason}/>'
         elif c.state in ("untested", "offered"):
             inner = f"<skipped message={reason}/>"
-        cases.append(f'  <testcase classname="tracer" name={name}>{inner}</testcase>')
+        cases.append(f'  <testcase classname="leakdye" name={name}>{inner}</testcase>')
     failures = counts["failed"] + counts["review"]
     skipped = counts["untested"] + counts["offered"]
-    suite = quoteattr(f"tracer {view.run_id}: {view.run.get('target', '')}")
+    suite = quoteattr(f"leakdye {view.run_id}: {view.run.get('target', '')}")
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         f'<testsuite name={suite} tests="{len(view.checks)}" failures="{failures}" '
@@ -1062,7 +1062,7 @@ def details(view: View) -> list[tuple[str, str]]:
             else f"Real: the run took {secs(total)}. Times are run time, not time of day.",
         ),
         ("Seed", esc(str(run.get("seed", "")))),
-        ("Kit", esc(str(run.get("kit", "tracer")))),
+        ("Kit", esc(kit_name(run))),
     ]
     if view.cleanup is not None:
         left = view.cleanup.get("left") or []
@@ -1114,7 +1114,7 @@ def render_html(view: View, transcript_name: str) -> str:
             + " figure on this page was invented for the test.</p></div>"
         )
     data = result_json(view).replace("</", "<\\/")
-    title = f"{vword}: tracer report for {html.unescape(str(run.get('target', '')))}"
+    title = f"{vword}: leakdye report for {html.unescape(str(run.get('target', '')))}"
     legend_limit = f"{view.axis.limit:g} s limit: a sighting is allowed"
     has_history = any(r.count("h") for c in view.checks for r in c.rounds)
     legend_history = (
@@ -1126,11 +1126,11 @@ def render_html(view: View, transcript_name: str) -> str:
 {SYMBOLS}
 <a class="skip" href="#results">Skip to results</a>
 <header class="bar"><div class="wrap bar-in">
-<p class="brand"><b>tracer</b> report</p>
+<p class="brand"><b>leak-dye</b> report</p>
 <p class="target"><b>{target}</b> <span>Run {esc(view.run_id)}, {date}, {clock_word}</span></p>
 <div class="actions js-only">
 <button type="button" class="btn" data-copy="summary-md">Copy summary</button>
-<button type="button" class="btn" data-download="result-json" data-name="tracer-{esc(view.run_id)}.json">Download JSON</button>
+<button type="button" class="btn" data-download="result-json" data-name="leakdye-{esc(view.run_id)}.json">Download JSON</button>
 <a class="btn" href="{esc(transcript_name)}">Transcript</a>
 </div>
 </div></header>
@@ -1162,7 +1162,7 @@ def render_html(view: View, transcript_name: str) -> str:
 <div><h2>Run details</h2><dl class="details">{det}</dl>
 <details class="md"><summary>Summary as Markdown</summary><pre id="summary-md">{esc(summary_markdown(view))}</pre></details></div>
 </section>
-<footer>Made by {esc(str(run.get("kit", "tracer")))} from <code>{esc(transcript_name)}</code>. Running <code>tracer report</code> on that transcript again gives this page, byte for byte.</footer>
+<footer>Made by {esc(kit_name(run))} from <code>{esc(transcript_name)}</code>. Running <code>leakdye report</code> on that transcript again gives this page, byte for byte.</footer>
 </main>
 <div class="pops">{pops}</div>
 <p class="toast" role="status" aria-live="polite"></p>

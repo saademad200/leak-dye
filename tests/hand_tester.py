@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tracer.adapters.openwebui import OpenWebUI
+from leakdye.adapters.openwebui import OpenWebUI
 
 ADD = re.compile(
     r"Add the file  (\S+)\n\s+from  (.+)\n\s+to the assistant's knowledge, "
@@ -25,7 +25,7 @@ EDIT = re.compile(
     r"Open the file  (\S+)  in the assistant and replace all of its text\n"
     r"\s+with the text of  (.+?)  \(one"
 )
-CLEANUP = re.compile(r"Delete everything whose name starts with  (tracer-\w+)")
+CLEANUP = re.compile(r"Delete everything whose name starts with  (leakdye-\w+)")
 ASK = re.compile(
     r"(?:In a new chat \(call it (\w+)\)|In chat (\w+) again, where you first asked “.+?”), "
     r"ask:\n\s+(.+)\n"
@@ -38,7 +38,7 @@ class HandTester:
 
     client: OpenWebUI
     knowledge: str  # the knowledge base the tester works in
-    model: str = "tracer-standin"
+    model: str = "leakdye-standin"
     skip: set[str] = field(default_factory=set)  # step kinds to answer with "skip"
     buffer: str = ""
     folders: dict[str, str] = field(default_factory=dict)  # name -> folder id

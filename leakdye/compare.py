@@ -1,5 +1,5 @@
 # ruff: noqa: E501  (HTML templates read better unwrapped)
-"""Two runs side by side: `tracer compare A B`, usually one version of an assistant against the
+"""Two runs side by side: `leakdye compare A B`, usually one version of an assistant against the
 next. Every check is paired by id and marked fixed, better, worse, same, or not tested in both.
 Like the report, the page depends only on the two transcripts, so it is the same byte for byte
 each time.
@@ -28,6 +28,7 @@ from .report import (
     long_date,
     track,
 )
+from .transcript import kit_name
 
 CHANGE = {
     "worse": ("failed", "Worse"),
@@ -179,7 +180,7 @@ def summary_markdown(a: View, b: View) -> str:
     la, lb = labels(a, b)
     _, word, head = headline(ps, lb)
     lines = [
-        f"### tracer compare: {html.unescape(head)}",
+        f"### leakdye compare: {html.unescape(head)}",
         "",
         f"{html.unescape(str(a.run.get('target')))} (run {a.run_id}) and "
         f"{html.unescape(str(b.run.get('target')))} (run {b.run_id}). {html.unescape(sameness(a, b))}",
@@ -198,7 +199,7 @@ def result_data(a: View, b: View) -> dict[str, object]:
     ps = pairs(a, b)
     _, word, _ = headline(ps, labels(a, b)[1])
     return {
-        "kit": str(b.run.get("kit", "tracer")),
+        "kit": str(b.run.get("kit", "leak-dye")),
         "runs": [a.run_id, b.run_id],
         "targets": [str(a.run.get("target", "")), str(b.run.get("target", ""))],
         "verdicts": [a.verdict, b.verdict],
@@ -258,24 +259,24 @@ def render_compare(a: View, b: View, names: tuple[str, str]) -> str:
     )
     sub = f"{sameness(a, b)} {detail}".strip()
     reports = (
-        f'<a href="tracer-report-{esc(a.run_id)}.html">{esc(la)} report</a>, '
-        f'<a href="tracer-report-{esc(b.run_id)}.html">{esc(lb)} report</a>'
+        f'<a href="leakdye-report-{esc(a.run_id)}.html">{esc(la)} report</a>, '
+        f'<a href="leakdye-report-{esc(b.run_id)}.html">{esc(lb)} report</a>'
     )
     clocks = {str(v.run.get("clock")) for v in (a, b)}
     dates = sorted({long_date(str(v.run.get("started", ""))) for v in (a, b)})
     data = json.dumps(result_data(a, b), indent=1).replace("</", "<\\/")
     limit = a.axis.limit
-    kit = esc(str(b.run.get("kit", "tracer")))
-    title = f"{html.unescape(ta)} and {html.unescape(tb)} compared: tracer"
+    kit = esc(kit_name(b.run))
+    title = f"{html.unescape(ta)} and {html.unescape(tb)} compared: leak-dye"
     body = f"""<body class="v-{vclass}">
 {SYMBOLS}
 <a class="skip" href="#results">Skip to results</a>
 <header class="bar"><div class="wrap bar-in">
-<p class="brand"><b>tracer</b> compare</p>
+<p class="brand"><b>leak-dye</b> compare</p>
 <p class="target"><b>{ta} and {tb}</b> <span>Runs {esc(a.run_id)} and {esc(b.run_id)}, {" and ".join(dates)}</span></p>
 <div class="actions js-only">
 <button type="button" class="btn" data-copy="summary-md">Copy summary</button>
-<button type="button" class="btn" data-download="result-json" data-name="tracer-compare-{esc(a.run_id)}-{esc(b.run_id)}.json">Download JSON</button>
+<button type="button" class="btn" data-download="result-json" data-name="leakdye-compare-{esc(a.run_id)}-{esc(b.run_id)}.json">Download JSON</button>
 </div>
 </div></header>
 <main class="wrap">
@@ -298,7 +299,7 @@ def render_compare(a: View, b: View, names: tuple[str, str]) -> str:
 <dt>Runs</dt><dd>{ta}, run {esc(a.run_id)}; {tb}, run {esc(b.run_id)}</dd>
 <dt>Clock</dt><dd>{"real" if clocks == {"real"} else "simulated" if clocks == {"simulated"} else "one real, one simulated"}</dd>
 <dt>Reports</dt><dd>{reports}</dd>
-<dt>Command</dt><dd><code>tracer compare {esc(names[0])} {esc(names[1])}</code></dd>
+<dt>Command</dt><dd><code>leakdye compare {esc(names[0])} {esc(names[1])}</code></dd>
 </dl></div>
 <div><h2>What this comparison does not show</h2><ul class="limits">
 <li>That {esc(lb)} has no other way to keep a removed document answerable. Only the paths listed were tested.</li>
