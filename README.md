@@ -2,7 +2,8 @@
 
 leak-dye tests whether an AI assistant that answers from documents stops using a document once you
 delete or replace it. Open WebUI 0.11.3 did not always: deleting a knowledge folder there left its
-files searchable, a bug fixed in 0.11.4.
+files searchable ([issue 29636](https://github.com/open-webui/open-webui/issues/29636)), a bug
+fixed in 0.11.4.
 
 The kit adds test documents holding invented figures, deletes or replaces them the way a person
 would, and checks every answer by plain text matching. If a deleted figure still turns up in an
