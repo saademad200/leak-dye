@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import html
 import json
-import os
 import re
 from dataclasses import dataclass, replace
 
@@ -88,14 +87,24 @@ def pairs(a: View, b: View) -> list[Pair]:
     return sorted(out, key=key)
 
 
+def _same_start(x: list[str], y: list[str]) -> int:
+    """How many leading words two lists share."""
+    n = 0
+    for p, q in zip(x, y, strict=False):
+        if p != q:
+            break
+        n += 1
+    return n
+
+
 def labels(a: View, b: View) -> tuple[str, str]:
     """Short names for the two runs: the part of the target names that differs."""
     ta, tb = str(a.run.get("target", "")), str(b.run.get("target", ""))
     if ta == tb:
         return f"run {a.run_id}", f"run {b.run_id}"
     wa, wb = ta.split(" "), tb.split(" ")
-    head = len(os.path.commonprefix([wa, wb]))
-    tail = len(os.path.commonprefix([wa[head:][::-1], wb[head:][::-1]]))
+    head = _same_start(wa, wb)
+    tail = _same_start(wa[head:][::-1], wb[head:][::-1])
     da, db = wa[head : len(wa) - tail], wb[head : len(wb) - tail]
     if not da or not db:
         return ta, tb
@@ -202,7 +211,7 @@ def _cell_md(c: CheckView | None) -> str:
 def summary_markdown(a: View, b: View) -> str:
     ps = pairs(a, b)
     la, lb = labels(a, b)
-    _, word, head = headline(ps, lb)
+    _, _, head = headline(ps, lb)
     lines = [
         f"### leakdye compare: {html.unescape(head)}",
         "",

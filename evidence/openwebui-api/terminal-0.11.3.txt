@@ -1,0 +1,30 @@
+Testing Open WebUI 0.11.3: run b8f0276e, seed 43. This takes about 5 minutes.
+   0:05  added new
+   0:20  added delete:file
+   0:50  removed delete:file
+   1:00  added delete:folder
+   1:30  removed delete:folder
+   1:40  added replace:edit
+   2:10  changed replace:edit
+Real clock: 4 min 10 s of run time.
+Planted 4 test documents with invented figures. Time limit 10 s, deadline 2 min.
+  ■ failed        Delete the folder                delete:folder
+                  still there at the deadline, 2 min after the deletion: answer, model input, sources
+  ✓ passed        Delete the file                  delete:file
+  ✓ passed        Replace by editing               replace:edit
+  ✓ passed        Add a new document               new
+  ✓ passed        Ask about a fact never planted   no_answer
+  ○ not tested    Remove from one of two collections delete:shared
+                  open WebUI lets one file sit in two knowledge bases; the kit can't test that path on it yet
+  ○ not tested    Delete at the source and sync    sync:source
+                  open WebUI can fill a knowledge base from an outside source; the kit can't test syncing it yet
+  ○ not tested    Restrict to one person           access
+                  open WebUI can limit a knowledge base to chosen people; the kit can't run this check on it yet
+  ○ not offered   add twice, then delete it; replace by uploading again
+Cleanup: removed 4 of 4 test documents.
+Report:      runs/tracer-report-b8f0276e.html
+Transcript:  runs/tracer-b8f0276e.jsonl
+Fails. Deleting a folder leaves its files answerable.
+Next:
+  tracer show b8f0276e --check delete:folder --dir runs   every question and answer for the failure
+exit 1

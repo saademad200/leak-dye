@@ -6,11 +6,15 @@ from __future__ import annotations
 import io
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from fake_openwebui import FakeOpenWebUI
 
 import leakdye.cli as cli
+
+if TYPE_CHECKING:  # imported for the type only, so pytest does not collect it
+    from leakdye.plant import TestDocument
 from leakdye.adapters import available
 from leakdye.adapters.base import Target
 from leakdye.adapters.openwebui import OpenWebUIAdapter, connect
@@ -88,7 +92,7 @@ def test_cleanup_from_a_fresh_process_finds_the_run_by_name() -> None:
     assert fake.kbs == {} and fake.files_ == {}
 
 
-def _doc():  # type: ignore[no-untyped-def]
+def _doc() -> TestDocument:
     from leakdye.plant import FactMaker, make_document
 
     return make_document("feed1234", 1, FactMaker(43).fact())

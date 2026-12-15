@@ -34,7 +34,8 @@ class Echoing:
 
     def capabilities(self) -> Capabilities:
         caps = self.inner.capabilities()
-        return replace(caps, **{h: False for h in self.hide})
+        off: dict[str, Any] = {h: False for h in self.hide}
+        return replace(caps, **off)
 
     def add(self, doc: plant.TestDocument, path: str, place: str) -> str:
         return self.inner.add(doc, path, place)
@@ -63,7 +64,7 @@ def run(**kw: Any) -> list[Event]:
     clock = SimClock()
     adapter = Echoing(SampleAssistant(PROFILES["careful"], clock), **kw)
     t = Transcript()
-    Runner(adapter, clock, t, Settings("ab12cd34", 41, "2026-12-15")).run()  # type: ignore[arg-type]
+    Runner(adapter, clock, t, Settings("ab12cd34", 41, "2026-12-15")).run()
     return t.events
 
 

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+build/
+dist/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+# what a run writes into the folder it ran in
+/leakdye-*.jsonl
+/leakdye-*.html
+/leakdye-*-documents/

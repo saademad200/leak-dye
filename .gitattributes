@@ -1,0 +1,4 @@
+# Recorded runs and design mocks are documentation, not source.
+evidence/** linguist-documentation
+mock/** linguist-documentation
+design/** linguist-documentation

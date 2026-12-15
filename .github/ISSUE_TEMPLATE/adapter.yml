@@ -1,0 +1,25 @@
+name: Adapter request
+description: Ask for leak-dye to connect to an assistant it cannot drive yet.
+labels: ["adapter"]
+body:
+  - type: input
+    id: assistant
+    attributes:
+      label: Assistant and version
+    validations:
+      required: true
+  - type: textarea
+    id: documents
+    attributes:
+      label: How documents are added, removed and changed
+      description: >-
+        Through an API (link its documentation), only in the assistant's own pages, or by syncing
+        from a source such as a shared drive. `leakdye run byhand` already covers assistants you
+        manage in their own pages.
+    validations:
+      required: true
+  - type: textarea
+    id: asking
+    attributes:
+      label: How questions are asked
+      description: A chat API, an OpenAI-compatible address, or only the assistant's own pages.

@@ -1,0 +1,39 @@
+name: A result looks wrong
+description: A check passed or failed when you think it should not have.
+labels: ["wrong result"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `leakdye --version`.
+    validations:
+      required: true
+  - type: input
+    id: assistant
+    attributes:
+      label: Assistant and version
+      description: For example "Open WebUI 0.11.4", or "built-in leaky sample".
+    validations:
+      required: true
+  - type: input
+    id: check
+    attributes:
+      label: Check and its result
+      description: For example "delete:folder failed".
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why you think it is wrong
+    validations:
+      required: true
+  - type: textarea
+    id: show
+    attributes:
+      label: Every question and answer of the check
+      description: >-
+        The output of `leakdye show <run id> --check <check id>`. It holds the test documents and
+        the assistant's answers; read it before pasting.
+      render: text

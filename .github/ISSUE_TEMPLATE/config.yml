@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/saademad200/leak-dye/security/advisories/new
+    about: For problems in leak-dye itself. See SECURITY.md.

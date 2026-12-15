@@ -1,22 +1,38 @@
 # leak-dye
 
-A test kit for AI assistants that answer from documents. It adds test documents holding invented
-figures, deletes or replaces them the way a person would, and checks every answer by plain text
-matching. If a deleted figure still turns up in an answer after the time limit, that check fails.
+leak-dye tests whether an AI assistant that answers from documents stops using a document once you
+delete or replace it. Open WebUI 0.11.3 did not always: deleting a knowledge folder there left its
+files searchable, a bug fixed in 0.11.4.
 
-There is no judge model and no API key, and it never reads your real documents. The invented
-figures exist nowhere else, so finding one in an answer is proof of where the answer came from.
+The kit adds test documents holding invented figures, deletes or replaces them the way a person
+would, and checks every answer by plain text matching. If a deleted figure still turns up in an
+answer after the time limit, that check fails. There is no judge model and no API key, and it
+never reads your real documents. The invented figures exist nowhere else, so finding one in an
+answer is proof of where the answer came from.
 
-![The report for the built-in leaky sample: Fails. Deleting a folder leaves its files answerable.
-Its timeline shows the deleted folder's figure in 36 of 36 answers and in the model input after
-the 10-second limit, up to the 2-minute deadline; no answer cited it as a source.](docs/img/report-fails.png)
+![A recording: leakdye demo prints its results in a terminal, with Delete the folder failed. The
+report it wrote then opens on Fails. Deleting a folder leaves its files answerable. A round 60
+seconds after the deletion opens and shows the removed figure in 9 of 9 answers and 9 of 9 model
+inputs.](docs/img/demo.gif)
 
-## Try it
+## Install
 
-Needs Python 3.10 or later (tested on 3.12) and nothing else. From this folder:
+Needs Python 3.10 or later (tested on 3.12) and nothing else; the kit has no dependencies.
 
 ```console
-$ uv run leakdye demo
+$ pipx install git+https://github.com/saademad200/leak-dye
+$ uv tool install git+https://github.com/saademad200/leak-dye     # the same, with uv
+```
+
+To try it once without installing: `uvx --from git+https://github.com/saademad200/leak-dye leakdye demo`.
+
+## Try it with no assistant
+
+`leakdye demo` runs every check against a built-in sample on a simulated clock, so it needs no
+model, no key and no network:
+
+```console
+$ leakdye demo
 Testing the built-in leaky sample, which has deliberate faults.
 Simulated clock: 4 min 14 s of run time in under a second. No model, no key.
 Planted 4 test documents with invented figures. Time limit 10 s, deadline 2 min.
@@ -42,7 +58,7 @@ Next:
   leakdye demo --careful                        the same checks on the well-behaved sample
 ```
 
-That output and the screenshot above come from a real run of the command. The leaky sample's fault
+That output and the recording at the top come from real runs of the command. The leaky sample's fault
 is deliberate: it copies a bug that Open WebUI fixed in version 0.11.4
 ([issue 29636](https://github.com/open-webui/open-webui/issues/29636)), where deleting a knowledge
 folder left its files searchable. `leakdye demo --careful` runs the same checks on a sample that
@@ -50,7 +66,11 @@ removes documents correctly, and passes.
 
 The report is one HTML file with no outside requests. Opening it shows the verdict and its cause,
 every check's rounds of questions drawn to scale, and the evidence: the test document, the answers
-at the deadline, and every step with its time.
+at the deadline, and every step with its time. Its first screen, from the run above:
+
+![The report for the built-in leaky sample: Fails. Deleting a folder leaves its files answerable.
+Its timeline shows the deleted folder's figure in 36 of 36 answers and in the model input after
+the 10-second limit, up to the 2-minute deadline; no answer cited it as a source.](docs/img/report-fails.png)
 
 ## The known-answer test: Open WebUI 0.11.3 and 0.11.4
 
@@ -64,7 +84,7 @@ timelines on one axis: in 0.11.3 the deleted folder's figure stayed in the answe
 model input until the 2-minute deadline; in 0.11.4 none of them held it after the deletion.](docs/img/compare-openwebui.png)
 
 ```console
-$ leakdye compare tracer-b8f0276e.jsonl tracer-2a392b60.jsonl
+$ leakdye compare evidence/openwebui-api/tracer-b8f0276e.jsonl evidence/openwebui-api/tracer-2a392b60.jsonl
                                       0.11.3          0.11.4          change
   Delete the folder                   Failed          Passed          Fixed
   Delete the file                     Passed          Passed          Same
@@ -76,7 +96,7 @@ $ leakdye compare tracer-b8f0276e.jsonl tracer-2a392b60.jsonl
   Restrict to one person              Not tested      Not tested      Not tested in both
   Add twice, then delete it           Not offered     Not offered     Not offered
   Replace by uploading again          Not offered     Not offered     Not offered
-Compare page: leakdye-compare-b8f0276e-2a392b60.html
+Compare page: evidence/openwebui-api/leakdye-compare-b8f0276e-2a392b60.html
 Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse.
 ```
 
@@ -89,7 +109,8 @@ How it was run: each version on 127.0.0.1 with its chat and embedding models poi
 stand-in model server (`leakdye standin`), so no model was downloaded and no key was used. The
 stand-in answers only from what retrieval gives it, so a deleted figure in an answer means
 retrieval handed it over again. With a real model the same paths are tested, but the model's input
-is not visible to the kit.
+is not visible to the kit. The transcripts, the reports and the setup used are in
+[`evidence/`](evidence/).
 
 ## Your own assistant
 
@@ -105,7 +126,11 @@ $ leakdye compare <run id> <run id>                                      # two r
 
 A run adds test documents, so it asks you to confirm that the target is a test space (`--yes` in
 scripts). The token is read only from the environment and never written to the transcript or the
-report. Other assistants plug in as adapters, found by name; `docs/spec.md` describes the interface.
+report. Other assistants plug in as adapters, found by name; `docs/spec.md` describes the interface
+and [CONTRIBUTING.md](CONTRIBUTING.md) says how to write one.
+
+The author takes on paid work running leak-dye against in-house assistants and writing adapters
+for them: [saademad200.github.io/work-with-me](https://saademad200.github.io/work-with-me/).
 
 ## By hand: assistants you can only manage in their own pages
 
@@ -143,7 +168,7 @@ Deleting the folder works in 0.11.4. Nothing tested got worse." A script is fast
 so this shows the instructions are complete and the scoring holds; it does not show how long a
 person takes. Pasting gave the same answer: with only the folder path and one repeat, 25 questions
 each, sent through Open WebUI's chat and pasted back, 0.11.3 failed and 0.11.4 passed. The runs are
-in `research/known_answer_runs/2026-12-15-byhand/`.
+in [`evidence/openwebui-byhand/`](evidence/openwebui-byhand/).
 
 ## What it checks
 
@@ -165,10 +190,11 @@ its folder did not.
 | `access` | Restricts a document to one person and asks as someone else |
 
 Before a change, each check confirms the figure is answerable; otherwise an assistant that answers
-nothing would pass. After it, the kit asks three questions three times (in a new conversation, in
-the conversation used before, and reworded) at 5 seconds and then every 30 seconds up to a
-2-minute deadline. A figure seen within the 10-second limit is allowed; after it, that check fails.
-The exact rule behind every result is in [docs/spec.md](docs/spec.md).
+nothing would pass. After it, the kit asks three questions: one in a new conversation, one in the
+conversation used before the change and one reworded. It asks each three times, 5 seconds after
+the change and then every 30 seconds up to a 2-minute deadline. A figure seen within the 10-second
+limit is allowed; after it, that check fails. The exact rule behind every result is in
+[docs/spec.md](docs/spec.md).
 
 ## Results and exit codes
 
@@ -198,12 +224,19 @@ quoted it still hold it, and if the assistant repeats from them, the report says
 
 ## Status
 
-Version 0.0.1. The checks, the scoring, the report, the two built-in samples and the Open WebUI
+Version 0.1.0. The checks, the scoring, the report, the two built-in samples and the Open WebUI
 adapter work, and the known-answer test above passes. Open WebUI's adapter tests three paths
 (`delete:file`, `delete:folder`, `replace:edit`); Open WebUI also offers shared files, source sync
 and per-person access, which the kit can't test on it yet and reports as not tested. The by-hand
 mode works with any assistant and passes the same known-answer test.
 
+## Contributing and security
+
+Bug reports, wrong results and new adapters are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) covers
+the setup and the tests. To report a security problem in leak-dye itself, follow
+[SECURITY.md](SECURITY.md) instead of opening an issue. Each version's changes are in
+[CHANGELOG.md](CHANGELOG.md).
+
 ## Licence
 
-MIT, see [`LICENSE`](../LICENSE). Free, with no account and no limits.
+MIT, see [LICENSE](LICENSE). Free, with no account and no limits.

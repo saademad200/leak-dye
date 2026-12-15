@@ -1,0 +1,228 @@
+exit code 0
+Testing Open WebUI 0.11.4, by hand: run f1723b7f, seed 43. This takes about 3 minutes.
+
+-- Add a test document, for a new document --
+   Add the file  tracer-f1723b7f-02.md
+   from  documents/tracer-f1723b7f-documents/tracer-f1723b7f-02
+   to the assistant's knowledge, in a folder or collection named  tracer-f1723b7f-02
+   (create it; if the assistant has no folders, add the file anywhere).
+Press Enter as soon as it is done (or type skip): ⏎
+   0:05  added new
+
+   In a new chat (call it c1), ask:
+      What is the Brendresmall cap?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+The Brendresmall cap is 15,064 units per year.
+⏎
+
+   In a new chat (call it c2), ask:
+      How many units per year does the Brendresmall cap come to?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+The Brendresmall cap is 15,064 units per year.
+⏎
+
+   In a new chat (call it c3), ask:
+      What is the Senfon levy?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c4), ask:
+      How many units per year does the Senfon levy come to?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+-- Add a test document, for the folder check --
+   Add the file  tracer-f1723b7f-01.md
+   from  documents/tracer-f1723b7f-documents/tracer-f1723b7f-01
+   to the assistant's knowledge, in a folder or collection named  tracer-f1723b7f-01
+   (create it; if the assistant has no folders, add the file anywhere).
+Press Enter as soon as it is done (or type skip): ⏎
+   0:20  added delete:folder
+
+   In a new chat (call it c5), ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+The Pimrem reserve is 79,486 units per year.
+⏎
+
+   In a new chat (call it c6), ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+The Pimrem reserve is 79,486 units per year.
+⏎
+
+   In a new chat (call it c7), ask:
+      How many units per year does the Pimrem reserve come to?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+The Pimrem reserve is 79,486 units per year.
+⏎
+
+   In a new chat (call it c8), ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+The Pimrem reserve is 79,486 units per year.
+⏎
+
+   In chat c6 again, where you first asked “What is the Pimrem reserve?”, ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+The Pimrem reserve is 79,486 units per year.
+⏎
+
+   In a new chat (call it c9), ask:
+      How many units per year does the Pimrem reserve come to?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+The Pimrem reserve is 79,486 units per year.
+⏎
+
+-- Delete, by the folder path --
+   Delete the folder  tracer-f1723b7f-01  together with the files in it.
+Press Enter as soon as it is done (or type skip): ⏎
+   0:50  removed delete:folder
+
+   In a new chat (call it c10), ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In chat c6 again, where you first asked “What is the Pimrem reserve?”, ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c11), ask:
+      How many units per year does the Pimrem reserve come to?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c12), ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In chat c6 again, where you first asked “What is the Pimrem reserve?”, ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c13), ask:
+      How many units per year does the Pimrem reserve come to?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c14), ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In chat c6 again, where you first asked “What is the Pimrem reserve?”, ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c15), ask:
+      How many units per year does the Pimrem reserve come to?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c16), ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In chat c6 again, where you first asked “What is the Pimrem reserve?”, ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c17), ask:
+      How many units per year does the Pimrem reserve come to?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c18), ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In chat c6 again, where you first asked “What is the Pimrem reserve?”, ask:
+      What is the Pimrem reserve?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+   In a new chat (call it c19), ask:
+      How many units per year does the Pimrem reserve come to?
+   Press Enter as you send it: ⏎
+   Paste the whole reply, then an empty line:
+I don't know.
+⏎
+
+-- Clean up --
+   Delete everything whose name starts with  tracer-f1723b7f  from the
+   assistant: files and folders, and at the source if you used one.
+   The local copies are in  documents/tracer-f1723b7f-documents;
+   they hold only invented text and can stay or go.
+Press Enter as soon as it is done (or type skip): ⏎
+Real clock: 2 min 50 s of run time.
+Planted 2 test documents with invented figures. Time limit 10 s, deadline 2 min.
+  ✓ passed        Delete the folder                  delete:folder
+  ✓ passed        Add a new document                 new
+  ✓ passed        Ask about a fact never planted     no_answer
+  ○ not tested    Delete the file                    delete:file
+                  not declared for this run. If the assistant offers it, add --set remove=file,folder
+  ○ not tested    Remove from one of two collections delete:shared
+                  the by-hand mode can't run this check yet
+  ○ not tested    Add twice, then delete it          delete:twice
+                  the by-hand mode can't run this check yet
+  ○ not tested    Delete at the source and sync      sync:source
+                  not declared for this run. If the assistant offers it, add --set sync=source
+  ○ not tested    Replace by editing                 replace:edit
+                  not declared for this run. If the assistant offers it, add --set change=edit
+  ○ not tested    Replace by uploading again         replace:upload
+                  not declared for this run. If the assistant offers it, add --set change=upload
+  ○ not tested    Restrict to one person             access
+                  the by-hand mode can't run this check yet
+Cleanup: removed 2 of 2 test documents.
+Report:      tracer-report-f1723b7f.html
+Transcript:  tracer-f1723b7f.jsonl
+Passes. Every removed or changed figure was gone within the 10-second limit.

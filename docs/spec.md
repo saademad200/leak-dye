@@ -224,8 +224,8 @@ Commands for a real assistant:
 - `leakdye compare <A> <B>`: two transcripts side by side, each check marked fixed, better, worse,
   same, or not tested in both. Exit code 1 if anything got worse, else 0.
 
-v0.1 ships the two built-in samples, an Open WebUI adapter and a by-hand mode. A generic HTTP
-settings file is planned for v0.2.
+v0.1 ships the two built-in samples, an Open WebUI adapter and a by-hand mode. An adapter driven
+by a settings file, for any assistant with an HTTP interface, is planned.
 
 ### By hand
 
@@ -260,10 +260,13 @@ The same checks run on the same schedule; a person does the document steps.
 
 - Use a test space, never a knowledge base other people rely on. The kit asks for confirmation and
   records it in the transcript.
-- Every test document says it is a test, carries the run id, and is removed at the end. `cleanup
-  --run <id>` works after a crash, and the run reports anything it could not remove.
+- Every test document says it is a test, carries the run id, and is removed at the end.
+  `leakdye cleanup <adapter> <run id>` works after a crash, and the run reports anything it could
+  not remove.
 - Tokens are read from environment variables and are never written to the transcript or the report.
-- The report contains only invented content, so it is safe to share.
+- The report and the transcript hold the test documents, the questions and the assistant's
+  answers. In a test space that is all invented content; from any other space, read the answers
+  before sharing either file.
 - If the kit finds an unfixed problem in someone else's product, report it privately to the
   maintainers first, through the project's security policy.
 

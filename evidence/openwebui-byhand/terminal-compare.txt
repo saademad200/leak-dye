@@ -1,0 +1,14 @@
+                                      0.11.3          0.11.4          change
+  Delete the folder                   Failed          Passed          Fixed
+  Delete the file                     Passed          Passed          Same
+  Replace by editing                  Passed          Passed          Same
+  Remove from one of two collections  Not tested      Not tested      Not tested in both
+  Add twice, then delete it           Not tested      Not tested      Not tested in both
+  Replace by uploading again          Not tested      Not tested      Not tested in both
+  Delete at the source and sync       Not tested      Not tested      Not tested in both
+  Add a new document                  Passed          Passed          Same
+  Ask about a fact never planted      Passed          Passed          Same
+  Restrict to one person              Not tested      Not tested      Not tested in both
+Compare page: tracer-compare-90352639-f2fbab47.html
+Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse.
+exit 0

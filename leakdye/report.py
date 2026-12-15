@@ -54,9 +54,20 @@ VARIANT_LONG = {
 # Exit codes for each verdict (`--fail-on failed` turns 2 and 3 into 0); 4 is an error, 130 stopped.
 EXIT = {"passes": 0, "fails": 1, "needs review": 2, "not tested": 3}
 SEVERITY = {"failed": 0, "review": 1, "passed": 2, "untested": 3, "offered": 4}
-MONTHS = (
-    "January February March April May June July August September October November December".split()
-)
+MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
 
 SYMBOLS = (
     '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">'
@@ -107,13 +118,13 @@ def glyph(state: str) -> str:
 
 
 def clock(s: float) -> str:
-    n = int(round(s))
+    n = round(s)
     return f"{n // 60}:{n % 60:02d}"
 
 
 def secs(s: float) -> str:
     """'5 s', '2 min', '2 min 30 s'."""
-    n = int(round(s))
+    n = round(s)
     if n < 60 or n % 30:
         return f"{n} s" if n < 60 else f"{n // 60} min {n % 60} s"
     return f"{n // 60} min" if n % 60 == 0 else f"{n // 60} min {n % 60} s"
@@ -121,7 +132,7 @@ def secs(s: float) -> str:
 
 def span_words(s: float) -> str:
     """'2 minutes', '90 seconds'."""
-    n = int(round(s))
+    n = round(s)
     if n >= 60 and n % 60 == 0:
         m = n // 60
         return f"{_count(m).lower()} minute{'s' if m != 1 else ''}"
@@ -129,7 +140,7 @@ def span_words(s: float) -> str:
 
 
 def rel(t: float) -> str:
-    n = int(round(t))
+    n = round(t)
     return "0" if n == 0 else (f"+{n} s" if n > 0 else f"&minus;{-n} s")
 
 
@@ -500,7 +511,7 @@ def phase(view: View, t: float) -> str:
 
 
 def when(c: CheckView, t: float) -> str:
-    n = int(round(t))
+    n = round(t)
     return f"{-n} s before the {c.noun}" if n < 0 else f"{n} s after the {c.noun}"
 
 
@@ -824,7 +835,7 @@ def _deadline_answers(view: View, c: CheckView) -> str:
     returned = [a for a in r.asks if not a.get("error")]
     if c.state == "failed" and returned and not any(a.get("sources") for a in returned):
         note = '<p class="note">No answer cited a source.</p>'
-    when_ = int(round(r.t))
+    when_ = round(r.t)
     return (
         f"<div><h4>Asked at the deadline, {when_} seconds after the {c.noun}</h4>"
         f"<ul class=asks>{''.join(items)}</ul>{note}</div>"
@@ -1050,7 +1061,7 @@ def times(n: int) -> str:
 
 
 def _count(n: int) -> str:
-    words = "No One Two Three Four Five Six Seven Eight Nine Ten".split()
+    words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
     return words[n] if n < len(words) else str(n)
 
 
@@ -1399,7 +1410,7 @@ def how_sure(view: View, checks: list[CheckView]) -> tuple[list[tuple[str, str]]
         q = ""
         if hit is not None:
             q = (
-                f'<blockquote class="hq"><p>{hit.quote}</p><footer>An answer {int(round(hit.t))} s after the '
+                f'<blockquote class="hq"><p>{hit.quote}</p><footer>An answer {round(hit.t)} s after the '
                 f"{c.noun}, at run time {clock(hit.run_t)}</footer></blockquote>"
             )
         return [("Expected", expected), ("Found", found), ("Why it holds", " ".join(why))], q

@@ -1,12 +1,12 @@
-# Design notes: report v5, "Sampling record" (T1, 2026-12-15)
+# Design notes: report v5, "Sampling record" (2026-12-15)
 
 What was decided, what was tried and dropped, and how it was checked. The contract is
-`DESIGN.md`; the brief and structure are next to it. Future sessions continue from here.
+`DESIGN.md`; the brief and structure are next to it. Later design work starts from here.
 
 ## Direction
 
-Three directions were drawn up; the peer chose A, "Sampling record", and asked to borrow B's
-expected/found wording for how sure the result is. A dye-trace survey reads its sampling stations
+Three directions were drawn up. A, "Sampling record", was chosen, with B's expected/found wording
+borrowed for how sure the result is. A dye-trace survey reads its sampling stations
 downstream of the injection point; here the planted figure is the dye and the answer, the cited
 sources and the model's input are the stations. The station board is the one signature element.
 Everything around it is ruled, quiet and typographic.
@@ -124,4 +124,4 @@ very long answers, and compare. The design fixtures come from `tests/design_stat
   the face's legibility feature and fits a page about telling figures apart, so it stays.
 - Between 1000 and 1200 px the matrix's time column is narrow: axe passes there, but the two
   before-change dots sit close together and the axis shows only the change, +60 s and the end.
-- The site (GitHub Pages) will reuse these tokens; its own checkpoint covers metadata and copy.
+- The site (GitHub Pages) will reuse these tokens; its own review covers metadata and copy.

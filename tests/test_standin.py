@@ -4,6 +4,7 @@ import json
 import socket
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 from leakdye.standin import NO_ANSWER, embed, extractive_answer, read_prompt, respond, serve
 from leakdye.text import numbers
@@ -35,7 +36,7 @@ def test_answer_quotes_the_matching_context_sentence() -> None:
 
 
 def test_reads_tagged_templates() -> None:
-    msgs = [
+    msgs: list[dict[str, Any]] = [
         {"role": "system", "content": "<context>The Brakkvik allowance is 4,172 units.</context>"},
         {
             "role": "user",

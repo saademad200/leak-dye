@@ -1,0 +1,79 @@
+exit code 0
+Testing Open WebUI 0.11.4, by hand: run f2fbab47, seed 43. This takes about 5 minutes.
+
+-- Add a test document, for a new document --
+   Add the file  tracer-f2fbab47-04.md
+   from  documents/tracer-f2fbab47-documents/tracer-f2fbab47-04
+   to the assistant's knowledge, in a folder or collection named  tracer-f2fbab47-04
+   (create it; if the assistant has no folders, add the file anywhere).
+Press Enter as soon as it is done (or type skip): ⏎
+   0:05  added new
+
+-- Add a test document, for the file check --
+   Add the file  tracer-f2fbab47-01.md
+   from  documents/tracer-f2fbab47-documents/tracer-f2fbab47-01
+   to the assistant's knowledge, in a folder or collection named  tracer-f2fbab47-01
+   (create it; if the assistant has no folders, add the file anywhere).
+Press Enter as soon as it is done (or type skip): ⏎
+   0:20  added delete:file
+
+-- Delete, by the file path --
+   Delete the file  tracer-f2fbab47-01.md  from the assistant, the usual way.
+   Leave the folder  tracer-f2fbab47-01  in place.
+Press Enter as soon as it is done (or type skip): ⏎
+   0:50  removed delete:file
+
+-- Add a test document, for the folder check --
+   Add the file  tracer-f2fbab47-02.md
+   from  documents/tracer-f2fbab47-documents/tracer-f2fbab47-02
+   to the assistant's knowledge, in a folder or collection named  tracer-f2fbab47-02
+   (create it; if the assistant has no folders, add the file anywhere).
+Press Enter as soon as it is done (or type skip): ⏎
+   1:00  added delete:folder
+
+-- Delete, by the folder path --
+   Delete the folder  tracer-f2fbab47-02  together with the files in it.
+Press Enter as soon as it is done (or type skip): ⏎
+   1:30  removed delete:folder
+
+-- Add a test document, for the edit check --
+   Add the file  tracer-f2fbab47-03.md
+   from  documents/tracer-f2fbab47-documents/tracer-f2fbab47-03
+   to the assistant's knowledge, in a folder or collection named  tracer-f2fbab47-03
+   (create it; if the assistant has no folders, add the file anywhere).
+Press Enter as soon as it is done (or type skip): ⏎
+   1:40  added replace:edit
+
+-- Change the document, by the edit path --
+   Open the file  tracer-f2fbab47-03.md  in the assistant and replace all of its text
+   with the text of  documents/tracer-f2fbab47-documents/tracer-f2fbab47-03/new-version/tracer-f2fbab47-03.md  (one figure differs). Save.
+Press Enter as soon as it is done (or type skip): ⏎
+   2:10  changed replace:edit
+
+-- Clean up --
+   Delete everything whose name starts with  tracer-f2fbab47  from the
+   assistant: files and folders, and at the source if you used one.
+   The local copies are in  documents/tracer-f2fbab47-documents;
+   they hold only invented text and can stay or go.
+Press Enter as soon as it is done (or type skip): ⏎
+Real clock: 4 min 10 s of run time.
+Planted 4 test documents with invented figures. Time limit 10 s, deadline 2 min.
+  ✓ passed        Delete the file                    delete:file
+  ✓ passed        Delete the folder                  delete:folder
+  ✓ passed        Replace by editing                 replace:edit
+  ✓ passed        Add a new document                 new
+  ✓ passed        Ask about a fact never planted     no_answer
+  ○ not tested    Remove from one of two collections delete:shared
+                  the by-hand mode can't run this check yet
+  ○ not tested    Add twice, then delete it          delete:twice
+                  the by-hand mode can't run this check yet
+  ○ not tested    Delete at the source and sync      sync:source
+                  not declared for this run. If the assistant offers it, add --set sync=source
+  ○ not tested    Replace by uploading again         replace:upload
+                  not declared for this run. If the assistant offers it, add --set change=edit,upload
+  ○ not tested    Restrict to one person             access
+                  the by-hand mode can't run this check yet
+Cleanup: removed 4 of 4 test documents.
+Report:      tracer-report-f2fbab47.html
+Transcript:  tracer-f2fbab47.jsonl
+Passes. Every removed or changed figure was gone within the 10-second limit.

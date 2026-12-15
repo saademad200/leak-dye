@@ -15,6 +15,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
 from leakdye.adapters.base import Capabilities, Reply
 from leakdye.clock import SimClock
@@ -35,7 +36,8 @@ class Echoing:
     first: dict[str, Reply] = field(default_factory=dict)
 
     def capabilities(self) -> Capabilities:
-        return replace(self.inner.capabilities(), **{h: False for h in self.hide})
+        off: dict[str, Any] = {h: False for h in self.hide}
+        return replace(self.inner.capabilities(), **off)
 
     def add(self, doc: TestDocument, path: str, place: str) -> str:
         return self.inner.add(doc, path, place)
