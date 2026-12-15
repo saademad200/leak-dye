@@ -21,16 +21,17 @@ Event = dict[str, Any]
 
 
 class Transcript:
-    """Keeps events in memory and, if given a path, appends each one to disk as it happens, so a
-    crash loses nothing that was already done."""
+    """Keeps events in memory and, if given a path, writes each one to disk as it happens, so a
+    crash loses nothing that was already done. An existing file is never appended to: it is an
+    error unless `overwrite` is set (the demo, whose run ids repeat)."""
 
-    def __init__(self, path: Path | None = None) -> None:
+    def __init__(self, path: Path | None = None, overwrite: bool = False) -> None:
         self.events: list[Event] = []
         self.path = path
         self._fh: TextIO | None = None
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
-            self._fh = path.open("a", encoding="utf-8")
+            self._fh = path.open("w" if overwrite else "x", encoding="utf-8")
 
     def write(self, kind: str, **fields: Any) -> Event:
         event: Event = {"type": kind, **fields}

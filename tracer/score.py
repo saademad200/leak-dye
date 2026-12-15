@@ -32,7 +32,7 @@ FAILED = "failed"
 REVIEW = "needs review"
 NOT_TESTED = "not tested"
 
-DELETION_KINDS = ("delete", "replace")
+DELETION_KINDS = ("delete", "sync", "replace")
 DEFAULT_LIMIT_S = 10.0
 
 
@@ -258,14 +258,15 @@ def score_delete(c: _Check) -> Result:
 
 def score_replace(c: _Check) -> Result:
     old = next(p for p in c.plants if int(p.get("version", 1)) == 1)
-    new = next(p for p in c.plants if int(p.get("version", 1)) == 2)
-    a_val, b_val = int(old["value"]), int(new["value"])
+    a_val = int(old["value"])
     if (pre := c.precondition(a_val)) is not None:
         return pre
     change = c.action("replace")
-    if change is None or change.get("error"):
+    new = next((p for p in c.plants if int(p.get("version", 1)) == 2), None)
+    if change is None or change.get("error") or new is None:
         reason = change.get("error") if change else "no replacement was recorded"
         return c.result(NOT_TESTED, f"The replacement itself failed: {reason}.")
+    b_val = int(new["value"])
     after = c.asks("after")
     if not after:
         return c.result(NOT_TESTED, "Nothing was asked after the replacement.")
@@ -420,10 +421,12 @@ def score(events: list[Event]) -> list[Result]:
     for check in order:
         c = _Check(check, by_check[check], limit)
         if c.skip is not None:
-            results.append(c.result(NOT_TESTED, str(c.skip["reason"])))
+            offered = bool(c.skip.get("offered", True))
+            facts = {} if offered else {"not_offered": True}
+            results.append(c.result(NOT_TESTED, str(c.skip["reason"]), **facts))
             continue
         kind = check.split(":", 1)[0]
-        if kind == "delete":
+        if kind in ("delete", "sync"):
             results.append(score_delete(c))
         elif kind == "replace":
             results.append(score_replace(c))

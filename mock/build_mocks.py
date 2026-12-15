@@ -479,8 +479,9 @@ def page(r: Report) -> str:
     )
 
 
-CSS = (HERE / "report.css").read_text(encoding="utf-8") if (HERE / "report.css").exists() else ""
-JS = (HERE / "report.js").read_text(encoding="utf-8") if (HERE / "report.js").exists() else ""
+ASSETS = HERE.parent / "tracer" / "assets"
+CSS = (ASSETS / "report.css").read_text(encoding="utf-8")
+JS = (ASSETS / "report.js").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -593,14 +594,14 @@ def common_rest(single_user: bool = True) -> list[Check]:
         ),
         Check(
             "delete:twice",
-            "Add twice, then remove one",
+            "Add twice, then delete it",
             "offered",
             "This assistant refuses a second copy of the same document, so this was not tested.",
             group="offered",
         ),
         Check(
             "sync:source",
-            "Change at the source and sync",
+            "Delete at the source and sync",
             "offered",
             "This assistant has no connected source, so this was not tested.",
             group="offered",
@@ -733,7 +734,7 @@ Time limit 10 s, deadline 2 min.
 | Not tested | Restrict to one person (`access`) | Single-user assistant |
 
 Not offered, so not tested: remove from one of two collections, add twice then
-remove one, change at the source and sync.
+delete it, delete at the source and sync.
 
 Every figure was invented for this test."""
 )
@@ -754,7 +755,7 @@ Time limit 10 s, deadline 2 min.
 | Not tested | Restrict to one person (`access`) | Single-user assistant |
 
 Not offered, so not tested: remove from one of two collections, add twice then
-remove one, change at the source and sync.
+delete it, delete at the source and sync.
 
 Every figure was invented for this test."""
 )

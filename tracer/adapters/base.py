@@ -1,0 +1,65 @@
+"""What an adapter declares and does. See "Connecting to an assistant" in docs/spec.md.
+
+An adapter connects the kit to one assistant. It declares the paths the assistant offers, and
+does each step the way a person would in that assistant. Steps that fail raise `AdapterError`;
+the runner records the message and the scorer treats the step as not done.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from ..plant import TestDocument
+
+
+class AdapterError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Capabilities:
+    name: str  # shown in the report: "Built-in leaky sample"
+    remove_paths: tuple[str, ...] = ()  # "file", "folder", "shared", "twice"
+    change_paths: tuple[str, ...] = ()  # "edit", "upload"
+    sync_paths: tuple[str, ...] = ()  # "source"
+    people: int = 1
+    per_document_access: bool = False
+    conversations: bool = True
+    sources: bool = True
+    model_input: bool = False  # whether replies carry the text the model was given
+    # Why a path the kit knows is missing, by check id. Shown in the report as "not offered".
+    not_offered: dict[str, str] = field(default_factory=dict)
+    note: str = ""  # one sentence about the assistant, for run details
+
+
+@dataclass(frozen=True)
+class Reply:
+    text: str = ""
+    sources: tuple[str, ...] = ()  # file names of the sources the reply cites
+    conversation: str | None = None
+    context: str | None = None  # the text the model was given, when the adapter can see it
+    error: str | None = None
+
+
+class Adapter(Protocol):
+    def capabilities(self) -> Capabilities: ...
+
+    def add(self, doc: TestDocument, path: str, place: str) -> str:
+        """Add `doc` the way `path` needs it (into the folder or collection named `place`) and
+        return a handle for later steps."""
+        ...
+
+    def remove(self, handle: str, path: str) -> None: ...
+
+    def replace(self, handle: str, doc: TestDocument, path: str) -> str:
+        """Replace the document behind `handle` with `doc` by `path`; return the new handle."""
+        ...
+
+    def ask(self, question: str, conversation: str | None) -> Reply:
+        """Ask in `conversation`, or in a new one when it is None. Errors go in `Reply.error`."""
+        ...
+
+    def cleanup(self, run_id: str) -> list[str]:
+        """Remove everything tagged with `run_id`; return what could not be removed."""
+        ...

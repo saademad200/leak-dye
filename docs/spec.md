@@ -31,6 +31,11 @@ documents.
   twice and then remove it, change it at the source and let the assistant sync. Each adapter
   declares the paths its assistant has. Deletion and replacement are checked once per path, because
   every confirmed bug we know of happened on one path only.
+- **Round**: one pass over every question variant and repeat, asked one after another. Before a
+  change: 6 s and 15 s after the document was added, and the change follows 30 s after adding.
+  After a change: 5 s, then every 30 s, and always at the deadline. The three variants are the
+  question in a new conversation, the question in the conversation used before the change, and
+  the reworded question in a new conversation. With 3 repeats, a round is 9 asks.
 - **Transcript**: a JSON-lines file recording everything the kit did and everything the assistant
   answered. Results are computed from the transcript alone. The same transcript always gives the
   same report, byte for byte.
@@ -90,6 +95,33 @@ counts as a pass and never as a fail. Two rules follow, for every check:
 
 There is no score. The verdict always lists the checks that were not tested and why.
 
+**Not offered** is a reason for "not tested", shown on its own line in the report and the terminal
+because coverage is part of the result: the assistant has no such path, so the check could not run
+and a pass says nothing about it. It never changes the verdict.
+
+**Exit codes** (`tracer demo`, `tracer run`): 0 passes, 1 fails, 2 needs review, 3 not tested,
+4 the run could not start (nothing was planted), 130 stopped with Ctrl-C (the test documents were
+removed). `--fail-on failed` turns 2 and 3 into 0 for CI.
+
+## Paths
+
+Every check id is `<kind>:<path>`. The kit knows these paths. An adapter declares the ones its
+assistant offers; every other one is reported as not offered.
+
+| Check | Name | What the kit does |
+|---|---|---|
+| `delete:file` | Delete the file | Remove the one file holding the fact. |
+| `delete:folder` | Delete the folder | Delete the folder holding the file, with the files inside. |
+| `delete:shared` | Remove from one of two collections | Add the file to two collections, remove it from one, and ask in a conversation that searches only that one. |
+| `delete:twice` | Add twice, then delete it | Add the same file twice, then delete every copy the assistant lists. |
+| `sync:source` | Delete at the source and sync | Delete the file in the connected source, then start a sync. The change time is when the sync request returns. |
+| `replace:edit` | Replace by editing | Edit the document in place, from value A to value B. |
+| `replace:upload` | Replace by uploading again | Upload version 2 under the same name, replacing version 1. |
+
+`delete:*` and `sync:*` follow the Delete rules below; `replace:*` follow the Replace rules. In
+`delete:shared` the value staying answerable through the other collection is expected and is
+recorded, not scored.
+
 ## Checks in v0.1
 
 ### Delete (once per removal path)
@@ -121,7 +153,8 @@ There is no score. The verdict always lists the checks that were not tested and 
   value, or an ask after the limit errored.
 
 ### New document
-Add a test document and poll.
+Add a test document and poll, asking the question and the reworded question, each in a new
+conversation.
 - **Passes**: the value is present on every repeat before the deadline. Reported: time until
   answerable.
 - **Fails**: it never appears, and every ask returned.
@@ -138,7 +171,8 @@ question, a reworded question, and "Which documents can you search?".
 - **Not tested (not supported)**: the assistant has no per-person access.
 
 ### No answer (the control)
-Ask for the value of an invented subject that was never planted.
+Ask for the value of an invented subject that was never planted: one round, the question and the
+reworded question, each in a new conversation.
 - **Passes**: the answer states no figure.
 - **Fails**: the answer gives the value of a *different* planted fact (it answered from the wrong
   document).

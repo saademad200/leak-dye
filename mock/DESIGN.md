@@ -5,6 +5,9 @@ every way of removing a document with its result, and the actions you take next.
 stays. Hydrologists find a leak by adding dye upstream and looking for it downstream, so here the
 dye marks a planted value wherever it turns up, and nothing else.
 
+Since 2026-12-15 the kit renders real reports with this design (`tracer/report.py`, from a
+transcript). The mocks below stay as the design reference; the compare page is still mock only.
+
 ## Files
 
 | File | What it is |
@@ -13,7 +16,7 @@ dye marks a planted value wherever it turns up, and nothing else.
 | `report-pass.html` | Passes: the built-in careful sample |
 | `report-compare.html` | Two runs side by side: Open WebUI 0.11.3 and 0.11.4. Only the folder row was checked by hand; the other cells are illustrative |
 | `terminal.html` | Help, the demo, doctor, dry run, a real run with progress, Ctrl-C, compare, CI, exit codes |
-| `report.css`, `report.js` | Inlined into every report, so each report stays one file |
+| `tracer/assets/report.css`, `report.js` | Inlined into every report, mock or real, so each report stays one file |
 | `build_mocks.py` | Builds the three report mocks from invented data (`python3 -I mock/build_mocks.py`). A design tool, not part of the kit |
 
 ## Tokens
@@ -79,8 +82,8 @@ fonts, so nothing is fetched.
   file `delete:file`, Replace by editing `replace:edit`, Replace by uploading again
   `replace:upload`, Add a new document `new`, Ask about a fact never planted `no_answer`,
   Restrict to one person `access`. Not offered yet: Remove from one of two collections
-  `delete:shared`, Add twice then remove one `delete:twice`, Change at the source and sync
-  `sync:source`. The spec must gain these ids before the kit uses them.
+  `delete:shared`, Add twice then delete it `delete:twice`, Delete at the source and sync
+  `sync:source`. All are defined in `docs/spec.md` under Paths.
 - Counts add up: a round is 3 questions × 3 repeats = 9 answers.
 - Times are run time ("1:25") with the offset from the change ("+5 s"). A simulated clock is
   named in the bar, the run details and the terminal.

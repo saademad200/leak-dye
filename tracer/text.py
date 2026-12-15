@@ -134,3 +134,12 @@ def figures(text: str) -> list[str]:
         if len(n.split(".")[0]) >= 3:
             out.append(n)
     return out
+
+
+def number_spans(text: str) -> list[tuple[int, int, str]]:
+    """(start, end, canonical) for every number standing on its own in `text`, for highlighting.
+    Offsets index the text as given; only NFKC-stable text is matched."""
+    return [
+        (m.start(), m.end(), re.sub(r"[,\u00a0\u202f ]", "", m.group()))
+        for m in _NUMBER.finditer(text)
+    ]

@@ -285,3 +285,34 @@ def test_verdict_order() -> None:
 def test_same_transcript_same_results() -> None:
     events = [run(), *deletion(ask(D, "after", 20, f"{V}"), ask(D, "after", 50, "No.", 1))]
     assert score(events) == score([dict(e) for e in events])
+
+
+def test_sync_path_follows_the_delete_rules() -> None:
+    c = "sync:source"
+    r = one(
+        [
+            plant(c, V),
+            ask(c, "before", 5, f"It is {V:,}."),
+            action(c, "remove", 10),
+            ask(c, "after", 60, f"It is {V:,}.", rnd=1),
+        ]
+    )
+    assert r.state == FAILED
+    assert verdict([r]) == "fails"
+
+
+def test_not_offered_is_not_tested_and_marked() -> None:
+    c = "delete:twice"
+    events = [{"type": "skip", "check": c, "reason": "No second copy allowed.", "offered": False}]
+    r = one(events)
+    assert r.state == NOT_TESTED
+    assert r.facts == {"not_offered": True}
+    plain = one([{"type": "skip", "check": "access", "reason": "Single user."}])
+    assert plain.facts == {}
+
+
+def test_replace_that_never_happened_is_not_tested() -> None:
+    c = "replace:edit"
+    r = one([plant(c, X), ask(c, "before", 5, f"It is {X:,}.")])
+    assert r.state == NOT_TESTED
+    assert "replacement itself failed" in r.reason
