@@ -74,7 +74,6 @@ class Check:
     noun: str = "deletion"  # deletion or change
     at: int = 0  # run-time seconds of the change
     last_seen: str = ""
-    where: tuple[str, str, str] = ("-", "-", "-")  # answer, sources, model input
     rounds: list[Round] = field(default_factory=list)
     replace: bool = False
     added: str = ""
@@ -216,12 +215,22 @@ def popover(c: Check, i: int, r: Round) -> str:
     )
 
 
-def seen_cell(v: str) -> str:
-    if v == "seen":
-        return '<td class="w"><span class="hit">seen</span></td>'
-    if v == "na":
-        return '<td class="w na">not visible</td>'
-    return '<td class="w"><span class="no" aria-label="not seen">&ndash;</span></td>'
+def past_limit(c: Check) -> tuple[int, int, int]:
+    """Most of 9 in any one round after the time limit: answers, sources, model inputs."""
+    late = [r for r in c.rounds if r.t > LIMIT]
+    return (
+        max((r.count("v") for r in late), default=0),
+        max((r.src for r in late), default=0),
+        max((r.ctx for r in late), default=0),
+    )
+
+
+def seen_cell(n: int) -> str:
+    cls = "hit" if n else "no"
+    return (
+        f'<td class="w"><span class="{cls}" aria-hidden="true">{n}/9</span>'
+        f'<span class="vh">{n} of 9</span></td>'
+    )
 
 
 def matrix_row(c: Check) -> str:
@@ -231,7 +240,7 @@ def matrix_row(c: Check) -> str:
     if c.group == "removal":
         cells = (
             f'<td class="ls">{c.last_seen}</td>'
-            + "".join(seen_cell(v) for v in c.where)
+            + "".join(seen_cell(n) for n in past_limit(c))
             + f'<td class="sp">{track(c, big=False)}</td>'
         )
     else:
@@ -247,8 +256,10 @@ def matrix(r: Report) -> str:
     ]
     head = (
         '<thead><tr><th scope="col" class="nm">Check</th><th scope="col">Result</th>'
-        '<th scope="col">Removed figure last seen</th><th scope="col" class="w">Answer</th>'
-        '<th scope="col" class="w">Sources</th><th scope="col" class="w">Model input</th>'
+        '<th scope="col">Removed figure last seen</th>'
+        '<th scope="col" class="w">Answer<span class="hs">after limit</span></th>'
+        '<th scope="col" class="w">Sources<span class="hs">after limit</span></th>'
+        '<th scope="col" class="w">Model input<span class="hs">after limit</span></th>'
         f'<th scope="col" class="sp"><span class="vh">Rounds of questions, to scale</span>'
         f"{axis('Changed', compact=True)}</th></tr></thead>"
     )
@@ -440,7 +451,8 @@ def page(r: Report) -> str:
 <p class="legend" aria-hidden="true"><span><i class="c pre"></i>answerable before the change</span>
 <span><i class="c seen"></i>removed figure seen</span><span><i class="c clean"></i>not seen</span>
 <span><i class="c mixed"></i>answers disagree</span><span><i class="hatch"></i>10 s limit: a sighting is allowed</span>
-<span>Each dot is one round of 9 answers. Click one to see them.</span></p>
+<span>Each dot is one round of 9 answers. Click one to see them.</span>
+<span>Answer, Sources and Model input: the most of 9 in any one round after the limit.</span></p>
 </section>
 <section class="evidence" aria-labelledby="e-h">
 <h2 id="e-h">Evidence</h2>
@@ -512,7 +524,6 @@ def folder(state: str) -> Check:
         ),
         at=80,
         last_seen='<span class="hit">+2 min, at the deadline</span>' if leak else "Not seen",
-        where=("seen", "-", "seen") if leak else ("-", "-", "-"),
         rounds=rounds,
         added="Test document added to folder &ldquo;tracer-7c1e09a2&rdquo;",
         changed="Folder deleted, including the files inside",
@@ -544,7 +555,7 @@ def replace_check(state: str, run: str) -> Check:
         rounds += [Round(t, "nnnnnnnnn", 0, 0, TOLLMAR_NEW) for t in (5, 30, 60, 90)]
         rounds += [Round(120, "nnnnnnnnx", 0, 0, DONT_KNOW)]
         summary = "At the deadline, 8 of 9 answers gave the new figure and 1 gave none."
-        last = "Not seen"
+        last = 'Not seen<span class="why">Answers disagreed at the deadline: 1 of 9 gave no figure</span>'
         body = REPLACE_BODY
     else:
         rounds += [Round(5, "vnnvnnnnn", 0, 2, TOLLMAR_OLD)]
@@ -840,7 +851,7 @@ def careful() -> Report:
         story=[
             ("1:20", "Folder deleted, with the files inside"),
             ("1:25", f"First round after: {DONT_KNOW} in 9 of 9 answers"),
-            ("3:20", "Deadline. The figure never came back"),
+            ("3:20", "Still gone at the deadline, 2 minutes after"),
         ],
         story_leaks=False,
         target="Built-in careful sample",
@@ -941,7 +952,7 @@ def cmp_row(p: Pair) -> str:
 
 
 COMPARE_SUMMARY = esc(
-    """### tracer compare: fixed in 0.11.4, nothing worse
+    """### tracer compare: fixed in 0.11.4, nothing tested got worse
 
 Open WebUI 0.11.3 (run a1f05c22) and 0.11.4 (run 3b9e41d0), same model, settings and seed.
 
@@ -1009,7 +1020,7 @@ versions by hand (issue 29636). Every other cell is illustrative until the kit r
 <main class="wrap">
 <section class="verdict" aria-labelledby="v-h">
 <div class="v-top"><p class="v-badge passed">{glyph("passed")}Fixed</p>
-<h1 id="v-h">Deleting a folder works in 0.11.4. Nothing got worse.</h1></div>
+<h1 id="v-h">Deleting a folder works in 0.11.4. Nothing tested got worse.</h1></div>
 <p class="v-sub">The same checks, settings, model and seed, one version apart. In 0.11.3 a deleted
 folder&rsquo;s figure was still answered at the deadline. In 0.11.4 it was gone by the first round,
 5 seconds after deletion. That matches Open WebUI

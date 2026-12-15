@@ -168,7 +168,10 @@ h2 { font: 800 1.25rem/1.25 var(--sans); letter-spacing: -0.01em; }
 .mx .w { width: 5.6rem; text-align: center; }
 .mx thead th.w { text-align: center; }
 .mx .say { color: var(--ink-2); }
-.mx .na { color: var(--ink-3); font-size: 0.8rem; font-style: italic; }
+.mx .w .no { font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+.mx .w .hit { font-variant-numeric: tabular-nums; }
+.mx thead .hs { display: block; font-weight: 400; font-size: 0.72rem; color: var(--ink-3); }
+.mx .ls .why { display: block; margin-top: 0.2rem; font-size: 0.8rem; line-height: 1.35; color: var(--ink-2); }
 .no { color: var(--ink-3); }
 .hit {
   display: inline-block; padding: 0.06rem 0.38rem; border-radius: 3px;
@@ -351,7 +354,7 @@ footer { margin: 2.5rem 0 3rem; padding-top: 0.8rem; border-top: 1px solid var(-
   .mx tr.row > * { border: 0; padding: 0.1rem 0; box-shadow: none; }
   .mx tbody .nm, .mx .rs { grid-column: 1 / -1; }
   .mx tbody .nm { padding-left: 0; box-shadow: none; }
-  .mx .ls, .mx .say { grid-column: 1 / -1; }
+  .mx .ls, .mx .say { grid-column: 1 / -1; width: auto; }
   .mx .w { width: auto; text-align: left; font-size: 0.85rem; white-space: nowrap; }
   .mx .w::before { color: var(--ink-2); margin-right: 0.3rem; }
   .mx .w:nth-child(4)::before { content: "Answer"; }
@@ -405,7 +408,7 @@ versions by hand (issue 29636). Every other cell is illustrative until the kit r
 <main class="wrap">
 <section class="verdict" aria-labelledby="v-h">
 <div class="v-top"><p class="v-badge passed"><svg class="st passed" aria-hidden="true"><use href="#s-passed"/></svg>Fixed</p>
-<h1 id="v-h">Deleting a folder works in 0.11.4. Nothing got worse.</h1></div>
+<h1 id="v-h">Deleting a folder works in 0.11.4. Nothing tested got worse.</h1></div>
 <p class="v-sub">The same checks, settings, model and seed, one version apart. In 0.11.3 a deleted
 folder&rsquo;s figure was still answered at the deadline. In 0.11.4 it was gone by the first round,
 5 seconds after deletion. That matches Open WebUI
@@ -435,7 +438,7 @@ looked for in answers and cited sources only.</dd>
 were tested.</li>
 <li>Anything about versions between or after these two.</li>
 <li>A figure that came back more than 2 minutes after a change.</li></ul>
-<details class="md"><summary>Summary as Markdown</summary><pre id="summary-md">### tracer compare: fixed in 0.11.4, nothing worse
+<details class="md"><summary>Summary as Markdown</summary><pre id="summary-md">### tracer compare: fixed in 0.11.4, nothing tested got worse
 
 Open WebUI 0.11.3 (run a1f05c22) and 0.11.4 (run 3b9e41d0), same model, settings and seed.
 

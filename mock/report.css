@@ -162,7 +162,10 @@ h2 { font: 800 1.25rem/1.25 var(--sans); letter-spacing: -0.01em; }
 .mx .w { width: 5.6rem; text-align: center; }
 .mx thead th.w { text-align: center; }
 .mx .say { color: var(--ink-2); }
-.mx .na { color: var(--ink-3); font-size: 0.8rem; font-style: italic; }
+.mx .w .no { font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+.mx .w .hit { font-variant-numeric: tabular-nums; }
+.mx thead .hs { display: block; font-weight: 400; font-size: 0.72rem; color: var(--ink-3); }
+.mx .ls .why { display: block; margin-top: 0.2rem; font-size: 0.8rem; line-height: 1.35; color: var(--ink-2); }
 .no { color: var(--ink-3); }
 .hit {
   display: inline-block; padding: 0.06rem 0.38rem; border-radius: 3px;
@@ -345,7 +348,7 @@ footer { margin: 2.5rem 0 3rem; padding-top: 0.8rem; border-top: 1px solid var(-
   .mx tr.row > * { border: 0; padding: 0.1rem 0; box-shadow: none; }
   .mx tbody .nm, .mx .rs { grid-column: 1 / -1; }
   .mx tbody .nm { padding-left: 0; box-shadow: none; }
-  .mx .ls, .mx .say { grid-column: 1 / -1; }
+  .mx .ls, .mx .say { grid-column: 1 / -1; width: auto; }
   .mx .w { width: auto; text-align: left; font-size: 0.85rem; white-space: nowrap; }
   .mx .w::before { color: var(--ink-2); margin-right: 0.3rem; }
   .mx .w:nth-child(4)::before { content: "Answer"; }

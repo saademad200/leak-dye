@@ -51,9 +51,12 @@ fonts, so nothing is fetched.
    time: change, first counted sighting, deadline. On a pass, the subline states the coverage.
 3. **Results matrix:** one row per way of removing or changing a document, one row per way the
    assistant does not offer (coverage is part of the result), then the controls. Columns: result,
-   when the removed figure was last seen, where it was seen (answer, sources, model input), and
-   the rounds drawn to scale. Every row's rounds share one axis aligned at the change, so the
-   change line and the 10-second hatch run down the whole group as one column.
+   when the removed figure was last seen, where it was seen as counts out of 9 (answer, sources,
+   model input; the most in any one round after the limit, so `0/9` is a measurement and never a
+   blank), and the rounds drawn to scale. Every row's rounds share one axis aligned at the change,
+   so the change line and the 10-second hatch run down the whole group as one column. A row that
+   needs review says why in the row ("Answers disagreed at the deadline: 1 of 9 gave no figure"),
+   not only in its evidence.
 4. **Evidence:** failures and reviews open, passes folded. Each has a large track whose dots open
    their round, the document and the answers, what it means, what should have happened, how teams
    usually fix it, the same bug in a real product, "Copy as GitHub issue", and every step with
@@ -70,7 +73,7 @@ fonts, so nothing is fetched.
   then is expected), and after it a dye dot means the removed value was seen, a hollow dot means
   it was not, and an amber ring means the answers disagreed. A passing report is free of dye
   after the line, except sightings inside the time limit.
-- The `seen` chips and the highlighted "last seen" mark only sightings that count, after the time
+- The highlighted counts and "last seen" mark only sightings that count, after the time
   limit. A sighting inside the limit is drawn on the track and stays plain text in the tables.
 - One name and one id per check on every surface: Delete the folder `delete:folder`, Delete the
   file `delete:file`, Replace by editing `replace:edit`, Replace by uploading again
@@ -112,7 +115,7 @@ by hashing two builds).
 
 One row per check, both runs side by side with their tracks, and a change column: Fixed, Worse,
 Same, Not tested in either. The headline is the change ("Deleting a folder works in 0.11.4.
-Nothing got worse."). `tracer compare` exits 1 when anything got worse, so it can guard an upgrade.
+Nothing tested got worse."). `tracer compare` exits 1 when anything got worse, so it can guard an upgrade.
 
 ## Terminal
 
