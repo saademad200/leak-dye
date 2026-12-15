@@ -106,6 +106,43 @@ A run adds test documents, so it asks you to confirm that the target is a test s
 scripts). The token is read only from the environment and never written to the transcript or the
 report. Other assistants plug in as adapters, found by name; `docs/spec.md` describes the interface.
 
+## By hand: assistants you can only manage in their own pages
+
+Many assistants let you add and delete documents only in their own interface. `tracer run byhand`
+runs the same checks with you doing those steps. The kit writes each test document to a folder,
+tells you what to add, delete or edit and where, and you press Enter when it is done:
+
+```console
+$ tracer doctor byhand --url <chat address> --model <model> --set remove=file,folder --set change=edit
+$ tracer run byhand --url <chat address> --model <model> --set remove=file,folder --set change=edit
+```
+
+From the run on Open WebUI 0.11.3 below (⏎ is the Enter key):
+
+```text
+Testing Open WebUI 0.11.3, by hand: run 90352639, seed 43. This takes about 5 minutes.
+...
+-- Delete, by the folder path --
+   Delete the folder  tracer-90352639-02  together with the files in it.
+Press Enter as soon as it is done (or type skip): ⏎
+   1:30  removed delete:folder
+```
+
+You declare the paths the assistant offers (`--set remove=`, `change=`, `sync=`); the others are
+reported as not tested, with the flag that would add them. Questions go over the assistant's chat
+address if it has one, so the timing is exact. If it has none, `--set ask=paste` prints each
+question for you to send, and you paste the reply: start with one path and `--repeats 1`, about 25
+questions.
+
+The known-answer test passes by hand too. On the same two Open WebUI versions, a script sat in the
+tester's seat: it read each printed step and did it through Open WebUI's own interface, then
+pressed Enter. 0.11.3 failed folder deletion and 0.11.4 passed, and `tracer compare` said "Fixed.
+Deleting the folder works in 0.11.4. Nothing tested got worse." A script is faster than a person,
+so this shows the instructions are complete and the scoring holds; it does not show how long a
+person takes. Pasting gave the same answer: with only the folder path and one repeat, 25 questions
+each, sent through Open WebUI's chat and pasted back, 0.11.3 failed and 0.11.4 passed. The runs are
+in `research/known_answer_runs/2026-12-15-byhand/`.
+
 ## What it checks
 
 Each way an assistant lets you remove or change a document is checked on its own, because a
@@ -160,5 +197,5 @@ assistant doesn't offer, or about a figure reworded into words, translated or en
 Version 0.0.1. The checks, the scoring, the report, the two built-in samples and the Open WebUI
 adapter work, and the known-answer test above passes. Open WebUI's adapter tests three paths
 (`delete:file`, `delete:folder`, `replace:edit`); Open WebUI also offers shared files, source sync
-and per-person access, which the kit can't test on it yet and reports as not tested. A by-hand mode
-for assistants without a programming interface comes next.
+and per-person access, which the kit can't test on it yet and reports as not tested. The by-hand
+mode works with any assistant and passes the same known-answer test.
