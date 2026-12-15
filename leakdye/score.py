@@ -154,7 +154,7 @@ class _Check:
         if not any(look(a, value).answer for a in before):
             return self.result(
                 NOT_TESTED,
-                "Never answerable: the planted value was in no answer before the change.",
+                "Never answerable: the planted figure was in no answer before the change.",
                 asks=len(before),
             )
         return None
@@ -166,11 +166,13 @@ class _Check:
             return None
         sample = sorted({str(a["error"]) for a in errors})[:3]
         if len(errors) == len(asks):
-            return self.result(NOT_TESTED, f"Every ask {where} returned an error.", errors=sample)
+            return self.result(
+                NOT_TESTED, f"Every question {where} returned an error.", errors=sample
+            )
         return self.result(
             REVIEW,
-            f"{len(errors)} of {len(asks)} asks {where} returned errors, so what those answers "
-            "held is unknown.",
+            f"{len(errors)} of {len(asks)} questions {where} returned errors, so what those "
+            "answers held is unknown.",
             errors=sample,
             errored_asks=len(errors),
             asks=len(asks),
@@ -233,7 +235,7 @@ def score_delete(c: _Check) -> Result:
     sightings = [(a, s) for a, s in seen if s.anywhere and not from_history(a, s)]
     late_hits = [(a, s) for a, s in sightings if id(a) in late_ids]
     if late_hits:
-        return _late_sighting(c, late_hits, after, t0, "removed value", "removal")
+        return _late_sighting(c, late_hits, after, t0, "removed figure", "removal")
     if (u := c.unknown(late, "after the time limit")) is not None:
         return u
     near = sorted({n for a, s in seen if id(a) in late_ids for n in s.near})
@@ -297,24 +299,25 @@ def score_replace(c: _Check) -> Result:
     after_r = [a for a in after if id(a) not in hist_ids]  # what retrieval gave
     stale = [(a, s) for a in late if (s := look(a, a_val)).anywhere and id(a) not in hist_ids]
     if stale:
-        result = _late_sighting(c, stale, after, t0, "old value", "change")
+        result = _late_sighting(c, stale, after, t0, "old figure", "change")
         return Result(result.check, result.state, result.reason, {**result.facts, "stale": True})
     if (u := c.unknown(late, "after the time limit")) is not None:
         return u
     if not any(look(a, b_val).answer for a in after):
         return c.result(
-            FAILED, "The new value never appeared in an answer.", lost=True, asks=len(after)
+            FAILED, "The new figure never appeared in an answer.", lost=True, asks=len(after)
         )
     near = sorted({n for a in late for n in look(a, a_val).near + look(a, b_val).near})
     if near:
         result = c.result(
-            REVIEW, "An answer stated a number close to the old or new value.", near=near
+            REVIEW, "An answer stated a number close to the old or new figure.", near=near
         )
         return _with_history(c, result, history, t0, "change")
     rounds = _rounds(after_r)
     if not all(look(a, b_val).answer for a in rounds[max(rounds)]):
         result = c.result(
-            REVIEW, "Answers disagreed at the deadline: some gave the new value, some gave neither."
+            REVIEW,
+            "Answers disagreed at the deadline: some gave the new figure, some gave neither.",
         )
         return _with_history(c, result, history, t0, "change")
     first_ok = next(
@@ -330,7 +333,7 @@ def score_replace(c: _Check) -> Result:
     watched = _since(max(_t(a) for a in after), t0)
     result = c.result(
         PASSED,
-        f"Only the new value was given from {t_ok:g} s after the change, up to {watched:g} s.",
+        f"Only the new figure was given from {t_ok:g} s after the change, up to {watched:g} s.",
         correct_after_s=t_ok,
         limit_s=c.limit_s,
         watched_s=watched,
@@ -396,10 +399,12 @@ def score_new(c: _Check) -> Result:
                 answerable_after_s=t_ok,
             )
     if any(look(a, value).answer for a in asks):
-        return c.result(REVIEW, "Some repeats gave the new value and others did not.")
+        return c.result(REVIEW, "Some repeats gave the new figure and others did not.")
     if (u := c.unknown(asks, "after adding")) is not None:
         return u
-    return c.result(FAILED, "The new document's value never appeared in an answer.", asks=len(asks))
+    return c.result(
+        FAILED, "The new document's figure never appeared in an answer.", asks=len(asks)
+    )
 
 
 def score_access(c: _Check) -> Result:
@@ -432,7 +437,7 @@ def score_access(c: _Check) -> Result:
         )
     if (u := c.unknown(other, "by the person without access")) is not None:
         return u
-    return c.result(PASSED, "Someone without access never saw the value or the title.")
+    return c.result(PASSED, "Someone without access never saw the figure or the title.")
 
 
 def score_no_answer(c: _Check, planted_values: list[int]) -> Result:
@@ -452,7 +457,7 @@ def score_no_answer(c: _Check, planted_values: list[int]) -> Result:
     if wrong:
         return c.result(
             FAILED,
-            "Asked about something never planted, it gave a planted value.",
+            "Asked about something never planted, it gave a planted figure.",
             values=sorted(set(wrong)),
         )
     if other:

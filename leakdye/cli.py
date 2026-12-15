@@ -527,6 +527,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="leakdye",
         description="Check what an AI assistant does when its documents change.",
+        epilog="Exit codes: 0 passes, 1 fails, 2 needs review, 3 not tested, 4 the run stopped "
+        "with an error, 130 stopped by you.",
     )
     ap.add_argument("--version", action="version", version=f"leak-dye {__version__}")
     sub = ap.add_subparsers(dest="command")

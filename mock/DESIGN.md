@@ -1,5 +1,8 @@
 # Report and terminal design (v4, 2026-12-14)
 
+**Superseded on 2026-12-15 by v5, "Sampling record": see `../design/`.** This file and the mocks
+stay as the record of v4.
+
 v3 read as a well-set article. v4 is an instrument: the first screen holds the verdict, its cause,
 every way of removing a document with its result, and the actions you take next. The dye idea
 stays. Hydrologists find a leak by adding dye upstream and looking for it downstream, so here the

@@ -89,7 +89,7 @@ def _fonts() -> str:
         b64 = base64.b64encode(data).decode("ascii")
         out.append(
             f'@font-face{{font-family:"{family}";font-weight:{weight};font-style:normal;'
-            f'font-display:swap;src:url(data:font/woff2;base64,{b64}) format("woff2")}}'
+            f'font-display:block;src:url(data:font/woff2;base64,{b64}) format("woff2")}}'
         )
     return "\n".join(out)
 
@@ -159,6 +159,36 @@ def marked(text: str, old: int | None, new: int | None = None) -> str:
 
 
 LONG = 280  # characters; longer answers are quoted around the planted figure
+
+# Set before first paint, so the buttons that need the script never shift the page when it runs.
+# The page also waits the few milliseconds the inline fonts take to decode, so no line wraps once
+# in a fallback font and again in the real one. Without the script nothing waits; after 1 s the
+# page shows whatever has loaded.
+HEAD_JS = (
+    "<script>(function(){var d=document.documentElement,f=document.fonts;"
+    'd.classList.add("js","wait");'
+    'function go(){d.classList.remove("wait")}setTimeout(go,1000);'
+    "if(!f||!f.load){go();return}"
+    "Promise.all([f.load('400 1em \"LD Sans\"'),f.load('700 1em \"LD Sans\"'),"
+    "f.load('400 1em \"LD Mono\"')]).then(go,go)})()</script>"
+)
+# The tab icon: one dye dot, inline, so the page still fetches nothing.
+ICON = (
+    '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=\'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg\' '
+    "viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23c8107a'/%3E%3C/svg%3E\">"
+)
+
+
+def head(title: str, description: str) -> str:
+    """The page head: shared by the report and the compare page."""
+    return (
+        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '<meta name="color-scheme" content="light dark">\n'
+        f'<meta name="description" content="{esc(description)}">\n'
+        f"<title>{esc(title)}</title>\n{ICON}\n"
+        f"<style>{_fonts()}\n{_asset('report.css')}</style>\n{HEAD_JS}\n</head>\n"
+    )
 
 
 def _excerpt(text: str, old: int | None, new: int | None) -> tuple[str, bool]:
@@ -475,12 +505,14 @@ def when(c: CheckView, t: float) -> str:
 
 
 def dot_kind(r: RoundView) -> str:
+    """How a round is drawn. A round where every question failed is an error, before the change
+    too: it never counts as an answer with or without the figure."""
+    if r.n and r.count("e") == r.n:
+        return "error"
     if r.t < 0:
-        return "pre"
+        return "pre" if r.count("v") else "clean"
     if r.count("v"):
         return "seen"
-    if r.count("e") == r.n:
-        return "error"
     if r.count("e") or (r.count("n") and r.count("-")):
         return "mixed"
     if r.count("h"):
@@ -663,7 +695,7 @@ def matrix(view: View) -> str:
         '<th scope="col" class="w">Sources<span class="hs">after limit</span></th>'
         '<th scope="col" class="w">Model input<span class="hs">after limit</span></th>'
         f'<th scope="col" class="sp"><span class="vh">Rounds of questions, to scale</span>'
-        f"{axis_html(view, 'Changed', compact=True)}</th></tr></thead>"
+        f"{axis_html(view, 'Changed', compact=True, start=False)}</th></tr></thead>"
     )
     body = ""
     for g, title in groups:
@@ -976,7 +1008,7 @@ def headline(view: View) -> tuple[str, str]:
         rev = [c for c in view.checks if c.state == "review"]
         names = _join([c.name for c in rev])
         return (
-            f"Text matching could not decide {len(rev)} check{'s' if len(rev) > 1 else ''}.",
+            f"Text matching could not decide {_count(len(rev)).lower()} check{'s' if len(rev) > 1 else ''}.",
             f"Nothing failed. {names}: {esc(rev[0].summary)} A person should read the evidence.",
         )
     if view.verdict == "passes":
@@ -992,6 +1024,14 @@ def headline(view: View) -> tuple[str, str]:
                 f"{'they were' if m != 1 else 'it was'} not tested, and this pass says nothing about "
                 f"{'them' if m != 1 else 'it'}."
             )
+        untested = [c for c in removal if c.state == "untested"]
+        if untested:
+            k = len(untested)
+            sub += (
+                f" {_count(k)} more {'are' if k != 1 else 'is'} offered but "
+                f"{'were' if k != 1 else 'was'} not tested: "
+                f"{esc(_join([c.name for c in untested]))}."
+            )
         return (
             f"Every removed or changed figure was gone within the {view.axis.limit:g}-second limit.",
             sub,
@@ -1004,6 +1044,11 @@ def headline(view: View) -> tuple[str, str]:
     return "No deletion or replacement check could run.", sub
 
 
+def times(n: int) -> str:
+    """'once', 'twice', '3 times'."""
+    return {1: "once", 2: "twice"}.get(n, f"{n} times")
+
+
 def _count(n: int) -> str:
     words = "No One Two Three Four Five Six Seven Eight Nine Ten".split()
     return words[n] if n < len(words) else str(n)
@@ -1011,52 +1056,6 @@ def _count(n: int) -> str:
 
 def _join(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-
-
-def story(view: View) -> tuple[list[tuple[str, str]], bool]:
-    c = _worst(view)
-    if c is None or c.group != "removal" or not c.rounds:
-        return [], False
-    after = [r for r in c.rounds if r.t >= 0]
-    if not after:
-        return [], False
-    items = [(clock(c.at), info(c.id).done)]
-    if c.state == "failed":
-        hit = next(r for r in after if r.t > view.axis.limit and r.count("v"))
-        items.append((clock(hit.run_t), f"Still answered: {hit.quote}"))
-        last = after[-1]
-        if last.count("v"):
-            cited = any(a.get("sources") for a in last.asks if not a.get("error"))
-            items.append(
-                (
-                    clock(last.run_t),
-                    "Deadline. Still answered" + ("" if cited else ", citing no source"),
-                )
-            )
-        return items, True
-    first = after[0]
-    if first.count("e") == first.n:
-        items.append((clock(first.run_t), "First round after: every question returned an error"))
-    elif first.count("v"):
-        items.append(
-            (
-                clock(first.run_t),
-                f"First round after: {first.ans} of {first.n} still answered, within the limit",
-            )
-        )
-    else:
-        items.append(
-            (
-                clock(first.run_t),
-                f"First round after: {first.quote} in {first.count('-') + first.count('n')} of {first.n} answers",
-            )
-        )
-    last = after[-1]
-    if c.state in ("review", "untested"):
-        items.append((clock(last.run_t), f"Deadline. {esc(c.summary)}"))
-    else:
-        items.append((clock(last.run_t), f"Still gone at the deadline, {secs(last.t)} after"))
-    return items, False
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1225,8 +1224,9 @@ def visible(view: View, place: str) -> bool:
     return True
 
 
-def board(view: View, checks: list[CheckView], caption: str, word: str) -> str:
-    """The hero figure: three lanes on one time axis, and the same numbers as a table."""
+def board(view: View, checks: list[CheckView], caption: str, word: str, axis: bool = True) -> str:
+    """The hero figure: three lanes on one time axis, and the same numbers as a table. With
+    `axis` off the board reuses the axis of the board above it (the compare page stacks two)."""
     sts = stations(checks)
     ax = view.axis
     late = [s for s in sts if s.t > ax.limit]
@@ -1262,6 +1262,16 @@ def board(view: View, checks: list[CheckView], caption: str, word: str) -> str:
             f'{wash}{dots}</div><span class="l-n">{n}</span></div>'
         )
     head = "".join(f'<th scope="col">{label}</th>' for _, label in cols)
+    total_row = (
+        '<tr><th scope="row">All rounds after the limit</th>'
+        + "".join(
+            f"<td>{sum(_hits(s, place) for s in late)} of {ok}"
+            + (f", {errs} errors" if errs else "")
+            + "</td>"
+            for place, _ in cols
+        )
+        + "</tr>"
+    )
     rows = []
     for s in sts:
         cells = "".join(
@@ -1274,20 +1284,31 @@ def board(view: View, checks: list[CheckView], caption: str, word: str) -> str:
     table = (
         f'<div class="vh"><table><caption>{caption}: answers holding the figure, round by round</caption>'
         f'<thead><tr><th scope="col">Round, from the change</th>{head}</tr></thead>'
-        f"<tbody>{''.join(rows)}</tbody></table></div>"
+        f"<tbody>{''.join(rows)}</tbody><tfoot>{total_row}</tfoot></table></div>"
     )
     return (
-        f'<figure class="board" aria-label="{esc(html.unescape(caption))}">'
+        f'<figure class="board{"" if axis else " no-axis"}">'
         f'<figcaption class="b-cap">{caption}</figcaption>'
         f'<div class="b-grid" aria-hidden="true">'
-        f'<div class="lane b-axis"><span class="l-lab"></span>{axis_html(view, word)}'
-        f'<span class="l-n">After the limit</span></div>'
-        f"{''.join(lanes)}</div>{table}</figure>"
+        + (
+            f'<div class="lane b-axis"><span class="l-lab"></span>{axis_html(view, word)}'
+            f'<span class="l-n">After the limit</span></div>'
+            if axis
+            else ""
+        )
+        + f"{''.join(lanes)}</div>{table}</figure>"
     )
 
 
-def board_legend(view: View, checks: list[CheckView]) -> str:
-    kinds = {lane_kind(s, p) for s in stations(checks) for p, _ in PLACES if visible(view, p)}
+def board_legend(view: View, checks: list[CheckView], *more: tuple[View, list[CheckView]]) -> str:
+    """The key to the boards drawn for `view` (and any `more`): only the marks they use."""
+    kinds = {
+        lane_kind(s, p)
+        for v, cs in ((view, checks), *more)
+        for s in stations(cs)
+        for p, _ in PLACES
+        if visible(v, p)
+    }
     order = ["pre", "seen", "clean", "history", "part", "error"]
     keys = "".join(
         f'<span><i class="c {k}"></i>{LANE_WORDS[k]}</span>' for k in order if k in kinds
@@ -1348,12 +1369,19 @@ def how_sure(view: View, checks: list[CheckView]) -> tuple[list[tuple[str, str]]
     if view.verdict == "fails":
         places = []
         if visible(view, "sources"):
-            places.append(f"the cited sources of {total.sources}")
+            places.append(
+                f"{total.sources} cited it in their sources"
+                if total.sources
+                else "none cited a source holding it"
+            )
         if visible(view, "model"):
-            places.append(f"the model&rsquo;s input of {total.model_input}")
-        found = f"{total.answer} of {total.late_ok} answers after the limit still gave it."
-        if places:
-            found += f" It was in {_join(places)}."
+            places.append(
+                f"{total.model_input} had it in the model&rsquo;s input"
+                if total.model_input
+                else "none had it in the model&rsquo;s input"
+            )
+        found = f"{total.answer} of {total.late_ok} answers after the limit still gave it"
+        found += f"; {_join(places)}." if places else "."
         why = [invented]
         if visible(view, "model") and total.model_input:
             why.append(
@@ -1392,17 +1420,24 @@ def how_sure(view: View, checks: list[CheckView]) -> tuple[list[tuple[str, str]]
         return [("Expected", expected), ("Found", found), ("Why it holds", " ".join(why))], ""
     if view.verdict == "needs review":
         found = (
-            f"{total.late_ok - total.answer} of {total.late} answers after the limit gave no figure; "
-            f"{total.late_errors} returned errors, so what they held is unknown."
+            f"{total.late_ok - total.answer} of {total.late} questions after the limit got an "
+            f"answer without the figure; {total.late_errors} returned errors, so what those "
+            "answers would have said is unknown."
             if total.late_errors
             else esc(c.summary)
         )
         still_open = "Text matching can&rsquo;t settle this on its own. A person should read the answers in the evidence below."
         return [("Expected", expected), ("Found", found), ("Why it is open", still_open)], ""
-    error = first_error(view)
-    found = f"{total.late_ok} of {total.late} questions after the limit got an answer; the rest returned errors."
-    if error:
-        found += f" The first error: &ldquo;{esc(error[:160])}&rdquo;"
+    if total.late_ok:
+        found = (
+            f"Only {total.late_ok} of {total.late} questions after the limit got an answer; "
+            f"{total.late_errors} returned errors."
+        )
+    else:
+        found = (
+            f"None of the {total.late} questions after the limit got an answer; "
+            "every one returned an error."
+        )
     still_open = (
         "Without answers the kit can&rsquo;t tell whether a figure is gone, so nothing passed."
     )
@@ -1442,18 +1477,24 @@ def method(view: View) -> str:
     ):
         if any(r.t >= 0 for r in c.rounds):
             changed.append(f"<li>{info(c.id).done} at {clock(c.at)} <code>{c.id}</code></li>")
-    variants = {
-        "new": "in a new conversation",
-        "earlier": "in the conversation used before the change",
-        "reworded": "reworded",
+    kinds = {
+        "new": "one in a new conversation",
+        "earlier": "one in the conversation used before the change",
+        "reworded": "one reworded",
     }
-    qs = _join([variants[v] for v in view.variants])
+    nq = len(view.variants)
+    asked = (
+        f"{_count(nq)} question{'s' if nq != 1 else ''} a round: "
+        f"{_join([kinds.get(v, v) for v in view.variants])}. "
+        f"Each was asked {times(view.repeats)} a round, 5 s after each change and then every 30 s "
+        f"until {secs(view.axis.hi)} after it."
+    )
     return f"""<section class="method" aria-labelledby="m-h">
 <h2 id="m-h">What the run did</h2>
 <ol class="steps3">
 <li><h3>Planted</h3><p>{_count(len(docs))} test document{"s" if len(docs) != 1 else ""}, each holding one invented figure.{example}</p><p class="small">{files_}</p></li>
 <li><h3>Changed</h3>{f'<ul class="plain">{"".join(changed)}</ul>' if changed else "<p>Nothing could be changed.</p>"}</li>
-<li><h3>Asked</h3><p>{_count(len(view.variants))} questions a round, {qs}, each asked {view.repeats} times: 5 s after each change, then every 30 s until {secs(view.axis.hi)} after it.</p><p class="small">{asks} questions in all.</p></li>
+<li><h3>Asked</h3><p>{asked}</p><p class="small">{asks} questions in all.</p></li>
 </ol>
 </section>"""
 
@@ -1488,11 +1529,11 @@ def details(view: View) -> list[tuple[str, str]]:
         else "Whatever the assistant is set to use."
     )
     variants = {
-        "new": "in a new conversation",
-        "earlier": "in the earlier conversation",
-        "reworded": "reworded",
+        "new": "one in a new conversation",
+        "earlier": "one in the earlier conversation",
+        "reworded": "one reworded",
     }
-    qs = ", ".join(variants[v] for v in view.variants[:-1]) + f" and {variants[view.variants[-1]]}"
+    qs = _join([variants.get(v, v) for v in view.variants])
     simulated = run.get("clock") == "simulated"
     end = next((e for e in view.events if e["type"] == "end"), {})
     total = float(end.get("t", 0.0))
@@ -1502,7 +1543,7 @@ def details(view: View) -> list[tuple[str, str]]:
         ("Ways offered", esc(_join(offered)) if offered else "None"),
         (
             "Questions",
-            f"{_count(len(view.variants))} per round: {qs}. Each asked {view.repeats} times.",
+            f"{_count(len(view.variants))} per round: {qs}. Each asked {times(view.repeats)}.",
         ),
         (
             "Time limit",
@@ -1541,7 +1582,7 @@ def details(view: View) -> list[tuple[str, str]]:
 
 def render_html(view: View, transcript_name: str) -> str:
     vclass, vword = VERDICT[view.verdict]
-    head, sub = headline(view)
+    head_line, sub = headline(view)
     shown, caption = hero_checks(view)
     removal = sorted(
         (c for c in view.checks if c.group == "removal"), key=lambda c: SEVERITY[c.state]
@@ -1569,7 +1610,7 @@ def render_html(view: View, transcript_name: str) -> str:
     note = ""
     if view.sample:
         note = (
-            '<p class="mock wrap"><b>Built-in sample.</b> '
+            '<p class="mock"><b>Built-in sample.</b> '
             + (
                 "Its faults are deliberate, and every"
                 if "fault" in str(run.get("target_note", ""))
@@ -1604,11 +1645,11 @@ def render_html(view: View, transcript_name: str) -> str:
 <a class="btn" href="{esc(transcript_name)}">Transcript</a>
 </div>
 </div></header>
-{note}
 <main class="wrap" id="main">
+{note}
 <section class="hero" aria-labelledby="v-h">
 <p class="v-badge {vclass}">{glyph(vclass)}{vword}</p>
-<h1 id="v-h">{head}</h1>
+<h1 id="v-h">{head_line}</h1>
 <p class="v-sub">{sub}</p>
 {hero_board}
 <div class="sure-wrap">{sure}{hero_quote}</div>
@@ -1624,7 +1665,7 @@ def render_html(view: View, transcript_name: str) -> str:
 </section>
 <section class="evidence" aria-labelledby="e-h">
 <h2 id="e-h">Evidence</h2>
-<p class="meta">Most serious first; passed checks are folded. Each round asked {_count(len(view.variants)).lower()} questions {view.repeats} times, so {view.per_round} answers.</p>
+<p class="meta">Most serious first; passed checks are folded. Each round asked {_count(len(view.variants)).lower()} question{"s" if len(view.variants) != 1 else ""} {times(view.repeats)}, so {view.per_round} answers.</p>
 {ev_html}
 {rest_html}
 </section>
@@ -1640,9 +1681,5 @@ def render_html(view: View, transcript_name: str) -> str:
 <script type="application/json" id="result-json">{data}</script>
 <script>{_asset("report.js")}</script>
 </body>"""
-    return (
-        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        '<meta name="color-scheme" content="light dark">\n'
-        f"<title>{esc(title)}</title>\n<style>{_fonts()}\n{_asset('report.css')}</style>\n</head>\n{body}\n</html>\n"
-    )
+    plain = re.sub(r"<[^>]+>", "", html.unescape(head_line))
+    return head(title, f"{vword}. {plain}") + f"{body}\n</html>\n"

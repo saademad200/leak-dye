@@ -8,8 +8,8 @@ There is no judge model and no API key, and it never reads your real documents. 
 figures exist nowhere else, so finding one in an answer is proof of where the answer came from.
 
 ![The report for the built-in leaky sample: Fails. Deleting a folder leaves its files answerable.
-A results table shows Delete the folder failed, still answered at the deadline 2 minutes after
-deletion, while Delete the file and Replace by editing passed.](docs/img/report-fails.png)
+Its timeline shows the deleted folder's figure in 36 of 36 answers and in the model input after
+the 10-second limit, up to the 2-minute deadline; no answer cited it as a source.](docs/img/report-fails.png)
 
 ## Try it
 
@@ -59,8 +59,9 @@ A test kit should fail a version with a known bug and pass the version that fixe
 ([issue 29636](https://github.com/open-webui/open-webui/issues/29636)), fixed in 0.11.4. The kit
 ran against both, installed locally, with the same seed and settings:
 
-![leakdye compare: Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse. In 0.11.3
-the folder check failed, still answered 2 minutes after deletion; in 0.11.4 it passed.](docs/img/compare-openwebui.png)
+![leakdye compare: Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse. Two
+timelines on one axis: in 0.11.3 the deleted folder's figure stayed in the answers, sources and
+model input until the 2-minute deadline; in 0.11.4 none of them held it after the deletion.](docs/img/compare-openwebui.png)
 
 ```console
 $ leakdye compare tracer-b8f0276e.jsonl tracer-2a392b60.jsonl

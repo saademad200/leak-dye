@@ -63,6 +63,7 @@ code { font: 400 0.84em/1.2 var(--mono); }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
 html:not(.js) .js-only { display: none !important; }
+html.wait body { visibility: hidden; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: 1rem; top: -3rem; z-index: 20; padding: 0.5rem 0.8rem; background: var(--ink); color: var(--page); border-radius: 6px; }
 .skip:focus { top: 0.75rem; }
@@ -108,7 +109,7 @@ mark.new { background: none; color: inherit; box-shadow: inset 0 -0.17em 0 var(-
 .target b { margin-right: 0.5rem; }
 .target span { color: var(--ink-2); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.mock { padding-block: 0.6rem; font-size: 0.875rem; color: var(--ink-2); border-bottom: 1px dashed var(--line); }
+.mock { margin-top: 1rem; padding-bottom: 0.6rem; font-size: 0.875rem; color: var(--ink-2); border-bottom: 1px dashed var(--line); }
 .mock b { color: var(--ink); }
 
 /* The hero: verdict, the station board, how sure */
@@ -282,23 +283,26 @@ span.dot { cursor: default; }
 .big-strip .axis span { bottom: auto; top: 0.25rem; }
 .big-strip .axis .limlab { top: 1.3rem; }
 
-/* Compare: the same checks in two runs */
+/* Compare: each check is two rows, run A over run B, so their rounds line up */
 [data-state="fixed"] { --accent: var(--passed); }
 [data-state="worse"] { --accent: var(--failed); }
+[data-state="better"] { --accent: var(--review); }
 [data-state="same"] { --accent: var(--line); }
-.cmp thead th { position: static; }
-.cmp thead tr:first-child th { border-bottom-color: var(--hair); }
-.cmp th.run { color: var(--ink); font-size: 0.875rem; padding-bottom: 0.35rem; }
-.cmp th.run span { margin-left: 0.35rem; font-weight: 400; color: var(--ink-3); }
-.cmp .nm { width: 15rem; }
-.cmp .rs { width: 7.75rem; }
+.cmp .nm { width: 14rem; }
+.cmp .run { width: 6.5rem; font-weight: 700; white-space: nowrap; }
+.cmp thead .run { font-weight: 700; }
+.cmp .rs { width: 8rem; }
 .cmp .rs .sub { display: block; margin-top: 0.15rem; font-size: 0.8125rem; font-weight: 400; color: var(--ink-2); white-space: normal; }
 .cmp .sp { min-width: 15rem; }
-.cmp td.sp + td.rs, .cmp td.say + td.rs, .cmp thead tr:last-child th:nth-child(3), .cmp th.run + th.run { border-left: 1px solid var(--hair); padding-left: 0.9rem; }
-.cmp .cg { width: 9.5rem; font-weight: 700; white-space: nowrap; }
+.cmp .cg { width: 7.5rem; font-weight: 700; white-space: nowrap; }
+.cmp tr.pa > .run, .cmp tr.pa > .rs, .cmp tr.pa > .sp, .cmp tr.pa > .say { border-bottom-color: transparent; padding-bottom: 0.25rem; }
+.cmp tr.pb > * { padding-top: 0.25rem; }
+.cmp tbody.pr + tbody.pr th.nm { border-top: 0; }
 .cmp .eq { display: inline-block; width: 0.8rem; margin-right: 0.45rem; color: var(--ink-3); text-align: center; }
-.pairs .board + .board { margin-top: 1.25rem; }
-.pairs .b-cap b { color: var(--ink); }
+.pairs { margin-top: 2rem; }
+.pairs .board { margin-top: 0; }
+.pairs .board + .board { margin-top: 0.5rem; border-top-width: 1px; }
+.pairs .b-cap { font-size: 0.9375rem; color: var(--ink); }
 
 /* Evidence */
 .evidence { margin-top: 2.75rem; padding-top: 1.5rem; border-top: 1px solid var(--hair); }
@@ -414,6 +418,11 @@ main > footer { margin: 2.75rem 0 3rem; padding-top: 0.85rem; border-top: 1px so
   .mx .w .err { display: inline; margin-left: 0.3rem; }
   .mx tr.row > .sp { height: 2.75rem; margin-top: 0.3rem; }
   .mx tr.gh th { padding-left: 0; }
+  .cmp tr.row > .nm { order: -2; }
+  .cmp tr.row > .cg { order: -1; margin-bottom: 0.35rem; font-size: 0.9375rem; }
+  .cmp tr.row > .run, .cmp tr.row > .rs { flex: 0 0 auto; width: auto; }
+  .cmp tr.pa { border-bottom: 0; padding-bottom: 0.2rem; }
+  .cmp tr.pb { padding-top: 0.2rem; }
 }
 @media (max-width: 760px) {
   :root { --lab: 0; --num: 4.75rem; }
@@ -423,6 +432,10 @@ main > footer { margin: 2.75rem 0 3rem; padding-top: 0.85rem; border-top: 1px so
   .lane .l-lab { grid-column: 1 / -1; padding-top: 0.55rem; font-size: 0.875rem; }
   .lane.b-axis .l-lab { display: none; }
   .l-track { margin-inline: 0.6rem; height: 2.4rem; }
+  .pt { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+  /* The evidence timeline keeps its scale on a phone and scrolls, so every round stays a 24 px target */
+  .big-strip { overflow-x: auto; padding-bottom: 0.4rem; }
+  .big-strip > .track.big, .big-strip > .axis { min-width: 34rem; margin-inline: 0.9rem; }
   .axis { margin-inline: 0.6rem; }
   .axis .wide, .axis .tick { display: none; }
   .b-axis .l-n { font-size: 0.75rem; }
@@ -458,7 +471,4 @@ main > footer { margin: 2.75rem 0 3rem; padding-top: 0.85rem; border-top: 1px so
   .mx thead th { position: static; }
   .ev, .tail > div, .board, ol.steps3 > li { break-inside: avoid; }
   .ev.fold > summary::after { content: none; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .dot::before { transition: box-shadow 80ms linear; }
 }

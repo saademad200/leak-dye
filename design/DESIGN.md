@@ -44,8 +44,7 @@ elevation:
   popover: "1px line border + 0 1px 2px rgba(0,0,0,.08), 0 12px 32px rgba(15,20,30,.18)"
   z: "sticky 2, toast 10, skip link 20; popovers use the top layer"
 motion:
-  focus-ring: "80ms linear, only with prefers-reduced-motion: no-preference"
-  otherwise: "none; nothing moves on load"
+  all: "none; nothing moves on load, on hover or on focus"
 ---
 
 ## Overview
@@ -139,8 +138,9 @@ and tables are square, ruled records.
 
 ## Motion
 
-None on load. The focus ring eases in over 80 ms when reduced motion is not requested. Popovers
-and the "copied" notice appear without animation.
+None. Nothing moves on load, and the focus ring appears at once: it follows keyboard use, which
+the frequency gate says never to animate. Popovers and the "copied" notice appear without
+animation, so reduced motion needs no separate rule.
 
 ## Do's and Don'ts
 

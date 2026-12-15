@@ -11,23 +11,27 @@ import html
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .checks import info
 from .report import (
     LABEL,
     SEVERITY,
     SYMBOLS,
+    Axis,
     CheckView,
     View,
     _asset,
     _join,
     axis_html,
+    board,
+    board_legend,
     esc,
     glyph,
     long_date,
     track,
 )
+from .report import head as page_head
 from .transcript import kit_name
 
 CHANGE = {
@@ -158,14 +162,34 @@ def _half(view: View, c: CheckView | None) -> str:
     return st + f'<td class="say">{esc(c.summary)}</td>'
 
 
-def _row(a: View, b: View, p: Pair) -> str:
+def _rows(a: View, b: View, p: Pair, la: str, lb: str) -> str:
+    """One check: run A on the first row, run B under it, so their rounds line up."""
     st, word = CHANGE[p.change]
     mark = glyph(st) if st else '<span class="eq" aria-hidden="true">=</span>'
     return (
-        f'<tr class="row" data-state="{p.change}"><th scope="row" class="nm"><b>{p.name}</b> '
-        f"<code>{p.id}</code></th>{_half(a, p.a)}{_half(b, p.b)}"
-        f'<td class="cg">{mark}{word}</td></tr>'
+        f'<tbody class="pr" data-state="{p.change}">'
+        f'<tr class="row pa"><th scope="rowgroup" rowspan="2" class="nm"><b>{p.name}</b> '
+        f'<code>{p.id}</code></th><th scope="row" class="run">{esc(la)}</th>{_half(a, p.a)}'
+        f'<td class="cg" rowspan="2">{mark}{word}</td></tr>'
+        f'<tr class="row pb"><th scope="row" class="run">{esc(lb)}</th>{_half(b, p.b)}</tr></tbody>'
     )
+
+
+def shared(a: View, b: View) -> tuple[View, View]:
+    """Both runs drawn on one time axis, wide enough for either."""
+    lo, hi = min(a.axis.lo, b.axis.lo), max(a.axis.hi, b.axis.hi)
+    return (
+        replace(a, axis=Axis(lo, hi, a.axis.limit)),
+        replace(b, axis=Axis(lo, hi, b.axis.limit)),
+    )
+
+
+def hero_pair(ps: list[Pair]) -> Pair | None:
+    """The check the page opens on: the first that changed, else the first tested in both."""
+    both = [p for p in ps if p.group == "removal" and p.a and p.b and p.a.rounds and p.b.rounds]
+    moved = [p for p in both if p.change in ("worse", "fixed", "better")]
+    first = moved or both
+    return first[0] if first else None
 
 
 def _cell_md(c: CheckView | None) -> str:
@@ -222,6 +246,7 @@ def worse(a: View, b: View) -> bool:
 
 def render_compare(a: View, b: View, names: tuple[str, str]) -> str:
     """`names`: the two transcript file names, for links and the command line."""
+    a, b = shared(a, b)
     ps = pairs(a, b)
     la, lb = labels(a, b)
     vclass, word, head = headline(ps, lb)
@@ -238,17 +263,30 @@ def render_compare(a: View, b: View, names: tuple[str, str]) -> str:
                 f"{g}{w.replace(' in both', '')} <b>{counts[k]}</b></button>"
             )
     ta, tb = esc(str(a.run.get("target", ""))), esc(str(b.run.get("target", "")))
-    sub_head = (
-        f'<th scope="col">Result</th><th scope="col" class="sp">{axis_html(a, "Changed", True, start=False)}</th>'
-        f'<th scope="col">Result</th><th scope="col" class="sp">{axis_html(b, "Changed", True, start=False)}</th>'
-    )
     table = (
-        '<table class="mx cmp"><thead><tr><th scope="col" rowspan="2" class="nm">Check</th>'
-        f'<th scope="colgroup" colspan="2" class="run">{ta} <span>run {esc(a.run_id)}</span></th>'
-        f'<th scope="colgroup" colspan="2" class="run">{tb} <span>run {esc(b.run_id)}</span></th>'
-        f'<th scope="col" rowspan="2">Change</th></tr><tr>{sub_head}</tr></thead>'
-        f"<tbody>{''.join(_row(a, b, p) for p in ps)}</tbody></table>"
+        '<table class="mx cmp"><thead><tr><th scope="col" class="nm">Check</th>'
+        '<th scope="col" class="run">Run</th><th scope="col" class="rs">Result</th>'
+        f'<th scope="col" class="sp"><span class="vh">Rounds of questions, to scale</span>'
+        f'{axis_html(a, "Changed", True)}</th><th scope="col" class="cg">Change</th></tr></thead>'
+        f"{''.join(_rows(a, b, p, la, lb) for p in ps)}</table>"
     )
+    hp = hero_pair(ps)
+    boards = ""
+    if hp is not None and hp.a is not None and hp.b is not None:
+        word_ = "Deleted" if hp.a.noun == "deletion" else "Changed"
+        boards = (
+            '<div class="pairs">'
+            + board(a, [hp.a], f"<b>{esc(la)}</b>: {hp.name}, {LABEL[hp.a.state].lower()}", word_)
+            + board(
+                b,
+                [hp.b],
+                f"<b>{esc(lb)}</b>: {hp.name}, {LABEL[hp.b.state].lower()}",
+                word_,
+                axis=False,
+            )
+            + board_legend(a, [hp.a], (b, [hp.b]))
+            + "</div>"
+        )
     moved = [p for p in ps if p.change in ("fixed", "better", "worse")][:3]
     detail = " ".join(
         f"{info(p.id).doing}: {LABEL[p.a.state].lower()} in {esc(la)}"
@@ -267,23 +305,24 @@ def render_compare(a: View, b: View, names: tuple[str, str]) -> str:
     data = json.dumps(result_data(a, b), indent=1).replace("</", "<\\/")
     limit = a.axis.limit
     kit = esc(kit_name(b.run))
-    title = f"{html.unescape(ta)} and {html.unescape(tb)} compared: leak-dye"
+    title = f"{word}: {html.unescape(ta)} and {html.unescape(tb)} compared with leak-dye"
     body = f"""<body class="v-{vclass}">
 {SYMBOLS}
-<a class="skip" href="#results">Skip to results</a>
+<a class="skip" href="#main">Skip to the result</a>
 <header class="bar"><div class="wrap bar-in">
 <p class="brand"><b>leak-dye</b> compare</p>
-<p class="target"><b>{ta} and {tb}</b> <span>Runs {esc(a.run_id)} and {esc(b.run_id)}, {" and ".join(dates)}</span></p>
+<p class="target"><b>{ta} and {tb}</b> <span>Runs <code>{esc(a.run_id)}</code> and <code>{esc(b.run_id)}</code>, {" and ".join(dates)}</span></p>
 <div class="actions js-only">
 <button type="button" class="btn" data-copy="summary-md">Copy summary</button>
 <button type="button" class="btn" data-download="result-json" data-name="leakdye-compare-{esc(a.run_id)}-{esc(b.run_id)}.json">Download JSON</button>
 </div>
 </div></header>
-<main class="wrap">
-<section class="verdict" aria-labelledby="v-h">
-<div class="v-top"><p class="v-badge {vclass}">{glyph(vclass)}{word}</p>
-<h1 id="v-h">{esc(head)}</h1></div>
+<main class="wrap" id="main">
+<section class="hero" aria-labelledby="v-h">
+<p class="v-badge {vclass}">{glyph(vclass)}{word}</p>
+<h1 id="v-h">{esc(head)}</h1>
 <p class="v-sub">{sub}</p>
+{boards}
 </section>
 <section class="results" id="results" aria-labelledby="r-h">
 <div class="r-head"><h2 id="r-h">Each check, in both runs</h2>
@@ -291,15 +330,16 @@ def render_compare(a: View, b: View, names: tuple[str, str]) -> str:
 {table}
 <p class="legend" aria-hidden="true"><span><i class="c pre"></i>answerable before the change</span>
 <span><i class="c seen"></i>removed figure seen</span><span><i class="c clean"></i>not seen</span>
-<span><i class="c mixed"></i>answers disagree or errored</span><span><i class="hatch"></i>{limit:g} s limit</span>
-<span>Each dot is one round of {a.per_round} answers. Open a run&rsquo;s report to see them.</span></p>
+<span><i class="c mixed"></i>answers disagreed, or some returned errors</span><span><i class="c error"></i>every question returned an error</span><span><i class="hatch"></i>{limit:g} s limit</span>
+<span>Each dot is one round of {a.per_round} answers. Open a run&rsquo;s report to read them.</span></p>
 </section>
-<section class="tail">
+<section class="tail" aria-label="About the two runs, and limits">
 <div><h2>About the two runs</h2><dl class="details">
 <dt>Runs</dt><dd>{ta}, run {esc(a.run_id)}; {tb}, run {esc(b.run_id)}</dd>
 <dt>Clock</dt><dd>{"real" if clocks == {"real"} else "simulated" if clocks == {"simulated"} else "one real, one simulated"}</dd>
 <dt>Reports</dt><dd>{reports}</dd>
 <dt>Command</dt><dd><code>leakdye compare {esc(names[0])} {esc(names[1])}</code></dd>
+<dt>Exit code</dt><dd>{1 if worse(a, b) else 0} for this comparison: 1 if any check got worse, otherwise 0.</dd>
 </dl></div>
 <div><h2>What this comparison does not show</h2><ul class="limits">
 <li>That {esc(lb)} has no other way to keep a removed document answerable. Only the paths listed were tested.</li>
@@ -313,8 +353,4 @@ def render_compare(a: View, b: View, names: tuple[str, str]) -> str:
 <script type="application/json" id="result-json">{data}</script>
 <script>{_asset("report.js")}</script>
 </body>"""
-    return (
-        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>{esc(title)}</title>\n<style>{_asset('report.css')}</style>\n</head>\n{body}\n</html>\n"
-    )
+    return page_head(title, f"{word}. {head}") + f"{body}\n</html>\n"
