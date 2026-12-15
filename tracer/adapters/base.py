@@ -44,6 +44,9 @@ class Reply:
     conversation: str | None = None
     context: str | None = None  # the text the model was given, when the adapter can see it
     error: str | None = None
+    # Seconds between the call and the moment the question was really sent. Zero for an API; for
+    # a person asking by hand, the time until they confirmed sending it.
+    delay_s: float = 0.0
 
 
 class Adapter(Protocol):

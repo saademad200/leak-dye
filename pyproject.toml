@@ -10,6 +10,7 @@ dependencies = []
 tracer = "tracer.cli:main"
 
 [project.entry-points."tracer.adapters"]
+byhand = "tracer.adapters.byhand:connect"
 openwebui = "tracer.adapters.openwebui:connect"
 
 [build-system]

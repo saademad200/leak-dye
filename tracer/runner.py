@@ -114,7 +114,8 @@ class Runner:
         )
 
     def _act(self, live: _Live, name: str, path: str, step: Callable[[], str | None]) -> bool:
-        t = self._now()
+        """Do one step. Its time is when it finished: an API call returns once the change is made,
+        and a person confirms a by-hand step after doing it."""
         error = None
         try:
             handle = step()
@@ -122,6 +123,7 @@ class Runner:
                 live.handle = handle
         except AdapterError as exc:
             error = str(exc)
+        t = self._now()
         self._write("action", check=live.check, action=name, path=path, t=t, error=error)
         return error is None
 
@@ -132,11 +134,12 @@ class Runner:
             question = fact.reworded() if variant == "reworded" else fact.question()
             for repeat in range(1, self.settings.repeats + 1):
                 conversation = live.conversation if variant == "earlier" else None
-                t = self._now()
+                start = self.clock.now()
                 try:
                     reply = self.adapter.ask(question, conversation)
                 except AdapterError as exc:
                     reply = Reply(error=str(exc))
+                t = round(start + reply.delay_s, 1)
                 if variant == "earlier" and live.conversation is None:
                     live.conversation = reply.conversation
                 hit = not reply.error and find(reply.text, fact.value).present
@@ -167,8 +170,11 @@ class Runner:
         kind = live.check.split(":", 1)[0]
 
         def add() -> None:
-            live.t_add = self._now()
             self._act(live, "add", path, lambda: self.adapter.add(live.doc, path, live.folder))
+            live.t_add = self.clock.now()
+            for dt in self.settings.before_at:
+                self._at(live.t_add + dt, before)
+            self._at(live.t_add + self.settings.change_after_s, change)
 
         def before() -> None:
             if live.handle is not None:
@@ -204,14 +210,11 @@ class Runner:
                 self._at(t0 + dt, lambda: self._round(live, "after", VARIANTS, live.fact))
 
         self._at(t_add, add)
-        for dt in self.settings.before_at:
-            self._at(t_add + dt, before)
-        self._at(t_add + self.settings.change_after_s, change)
 
     def _schedule_new(self, live: _Live) -> None:
         def add() -> None:
-            live.t_add = self._now()
             self._act(live, "add", "new", lambda: self.adapter.add(live.doc, "new", live.folder))
+            live.t_add = self.clock.now()
             if live.handle is None:
                 return
             for dt in [6.0, 18.0, *after_times(self.settings.deadline_s)[1:]]:

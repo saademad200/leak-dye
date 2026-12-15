@@ -217,9 +217,37 @@ Commands for a real assistant:
 - `tracer compare <A> <B>`: two transcripts side by side, each check marked fixed, better, worse,
   same, or not tested in both. Exit code 1 if anything got worse, else 0.
 
-v0.1 ships the two built-in samples and an Open WebUI adapter. A by-hand mode comes next: it tells
-the tester what to add or delete in the assistant's own interface and when, for assistants with no
-programming interface. A generic HTTP settings file is planned for v0.2.
+v0.1 ships the two built-in samples, an Open WebUI adapter and a by-hand mode. A generic HTTP
+settings file is planned for v0.2.
+
+### By hand
+
+`tracer run byhand` tests an assistant whose documents can only be managed in its own interface.
+The same checks run on the same schedule; a person does the document steps.
+
+- **Documents.** The kit writes each test document to a local folder and prints the step: add this
+  file to a folder or collection with this name; delete that file; delete that folder; replace the
+  text; upload the new version; delete it at the source and sync. The tester presses Enter as soon
+  as the step is done, and that moment is the step's time. Typing `skip` records the step as not
+  done, so its check is not tested.
+- **Questions.** With a chat address (`--url`, `--set ask=http`), the kit asks over the common chat
+  completions interface, sending earlier messages again for the same-conversation question, as chat
+  pages do. `--set extra=<json>` is merged into each request, for assistants that need more, such
+  as which collection to search. Sources are read from the reply shapes the kit knows. Without an
+  address (`--set ask=paste`), the kit prints each question; the tester sends it, presses Enter as
+  it goes, and pastes the reply. The question's time is when Enter was pressed. A pasted reply has
+  no sources, so "where it was found" says only "answer" (and "model input" with the stand-in).
+- **Paths.** The tester declares what the assistant offers: `--set remove=file,folder`,
+  `--set change=edit,upload`, `--set sync=source`. A path not declared is not tested, with the
+  reason, because the kit can't tell whether the assistant offers it.
+- **Timing.** A person is slower than the schedule, so steps run late. Rounds before a change are
+  timed from when the document was really added, and rounds after it from when the change was
+  confirmed, so the recorded times stay true. The deadline still counts from the change.
+- **Effort.** A run over a chat address with three paths asks about 67 questions at `--repeats 1`
+  and 201 at the default 3. Pasting is for assistants with no address: start with one path and
+  `--repeats 1` (about 25 questions).
+- **Cleanup.** The kit prints what to delete and waits for the tester to confirm. If they don't, the
+  run reports the run's documents as not removed.
 
 ## Safety rules
 

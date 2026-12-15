@@ -35,6 +35,24 @@ class OpenWebUIError(AdapterError):
     pass
 
 
+@dataclass(frozen=True)
+class StandinLog:
+    """The stand-in model server's log: what the model was given, read after each question."""
+
+    path: Path
+
+    def size(self) -> int:
+        return self.path.stat().st_size if self.path.exists() else 0
+
+    def context_since(self, offset: int) -> str:
+        if not self.path.exists():
+            return ""
+        with self.path.open(encoding="utf-8") as fh:
+            fh.seek(offset)
+            rows = [json.loads(line) for line in fh if line.strip()]
+        return "\n".join(str(r.get("context", "")) for r in rows if r.get("kind") == "chat")
+
+
 class OpenWebUI:
     def __init__(self, base_url: str, token: str | None = None, timeout: float = 60.0) -> None:
         self.base = base_url.rstrip("/")
@@ -315,19 +333,12 @@ class OpenWebUIAdapter:
     # -- questions ------------------------------------------------------------------------------
 
     def _log_size(self) -> int:
-        if self.standin_log is None or not self.standin_log.exists():
-            return 0
-        return self.standin_log.stat().st_size
+        return StandinLog(self.standin_log).size() if self.standin_log else 0
 
     def _context_since(self, offset: int) -> str | None:
         if self.standin_log is None:
             return None
-        if not self.standin_log.exists():
-            return ""
-        with self.standin_log.open(encoding="utf-8") as fh:
-            fh.seek(offset)
-            rows = [json.loads(line) for line in fh if line.strip()]
-        return "\n".join(str(r.get("context", "")) for r in rows if r.get("kind") == "chat")
+        return StandinLog(self.standin_log).context_since(offset)
 
     def ask(self, question: str, conversation: str | None) -> Reply:
         if self._kb is None:
@@ -391,6 +402,8 @@ class OpenWebUIAdapter:
 
 def connect(target: Target) -> OpenWebUIAdapter:
     """The `openwebui` entry point: reach the server and return the adapter."""
+    if not target.url:
+        raise AdapterError("Open WebUI needs --url, the server's address.")
     if not target.token:
         raise AdapterError(
             "Open WebUI needs a token: set TRACER_TOKEN to an API key of a test account."

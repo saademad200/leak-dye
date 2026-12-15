@@ -12,6 +12,7 @@ import datetime as dt
 import hashlib
 import os
 import secrets
+import shlex
 import sys
 import textwrap
 from pathlib import Path
@@ -286,7 +287,7 @@ def _target(args: argparse.Namespace) -> Target:
             raise ValueError(f"--set wants key=value, not {kv!r}")
         options[key.strip()] = value.strip()
     return Target(
-        url=args.url,
+        url=args.url or "",
         model=args.model,
         token=os.environ.get(TOKEN_VAR) or None,
         standin_log=args.standin_log,
@@ -303,7 +304,7 @@ def _about(caps: Capabilities, out: TextIO) -> None:
     run += [f"replace:{p}" for p in caps.change_paths]
     out.write(f"Paths it can test: {', '.join(run) or 'none'}.\n")
     if caps.untested:
-        out.write(f"Offered, not tested yet: {', '.join(sorted(caps.untested))}.\n")
+        out.write(f"Not tested: {', '.join(sorted(caps.untested))}.\n")
     if caps.not_offered:
         out.write(f"Not offered: {', '.join(sorted(caps.not_offered))}.\n")
 
@@ -337,7 +338,16 @@ def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
     run_id = secrets.token_hex(4)
     seed = args.seed if args.seed is not None else int(run_id, 16) % 100_000
     transcript_path, report_path = _paths(args.out, run_id)
-    settings = Settings(run_id, seed, dt.date.today().isoformat(), confirmed=confirmed)
+    if args.repeats < 1 or args.deadline < 30:
+        raise ValueError("--repeats must be at least 1 and --deadline at least 30 seconds")
+    settings = Settings(
+        run_id,
+        seed,
+        dt.date.today().isoformat(),
+        repeats=args.repeats,
+        deadline_s=args.deadline,
+        confirmed=confirmed,
+    )
     out.write(
         f"Testing {caps.name}: run {run_id}, seed {seed}. "
         f"This takes about {_minutes(caps, settings)} minutes.\n"
@@ -368,12 +378,11 @@ def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
     first = f"Real clock: {secs(total)} of run time.\n"
     more = []
     if (view.cleanup or {}).get("left") or (view.cleanup or {}).get("error"):
-        more.append(
-            (
-                f"tracer cleanup {args.adapter} {run_id} --url {args.url}",
-                "remove what this run left behind",
-            )
-        )
+        again = ["tracer", "cleanup", args.adapter, run_id]
+        again += ["--url", args.url] if args.url else []
+        for kv in args.set or []:
+            again += ["--set", kv]
+        more.append((shlex.join(again), "remove what this run left behind"))
     return _finish(view, (transcript_path, report_path), args, out, first, more)
 
 
@@ -420,13 +429,14 @@ def cmd_compare(args: argparse.Namespace, out: TextIO) -> int:
     ps = compare_pairs(va, vb)
     la, lb = compare_labels(va, vb)
     width = max(len(p.name) for p in ps) + 2
-    out.write(f"  {'':<{width}}{la:<16}{lb:<16}change\n")
+    col = max(16, len(la) + 2, len(lb) + 2)
+    out.write(f"  {'':<{width}}{la:<{col}}{lb:<{col}}change\n")
     for p in ps:
         sa = LABEL[p.a.state] if p.a else "-"
         sb = LABEL[p.b.state] if p.b else "-"
         state, word = CHANGE[p.change]
         out.write(
-            f"  {p.name:<{width}}{sa:<16}{sb:<16}{st.state(state, word) if state else word}\n"
+            f"  {p.name:<{width}}{sa:<{col}}{sb:<{col}}{st.state(state, word) if state else word}\n"
         )
     vclass, badge, head = compare_headline(ps, lb)
     out.write(f"Compare page: {dest}\n")
@@ -518,7 +528,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     def connection(p: argparse.ArgumentParser) -> None:
         p.add_argument("adapter", help=f"the assistant's adapter ({', '.join(available())})")
-        p.add_argument("--url", required=True, help="the assistant's address")
+        p.add_argument("--url", help="the assistant's address (by hand: its chat address)")
         p.add_argument("--model", help="the model to ask, where the assistant has several")
         p.add_argument(
             "--standin-log",
@@ -548,6 +558,12 @@ def build_parser() -> argparse.ArgumentParser:
     connection(run)
     run.add_argument("--yes", action="store_true", help="confirm that the target is a test space")
     run.add_argument("--seed", type=int, help="the same seed plants the same facts")
+    run.add_argument(
+        "--repeats", type=int, default=3, help="asks per question per round (by hand: try 1)"
+    )
+    run.add_argument(
+        "--deadline", type=float, default=120.0, help="seconds to keep asking after a change"
+    )
     run.add_argument("--out", default=".", help="folder for the report and transcript")
     outputs(run)
 

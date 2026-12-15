@@ -88,9 +88,13 @@ def labels(a: View, b: View) -> tuple[str, str]:
     ta, tb = str(a.run.get("target", "")), str(b.run.get("target", ""))
     if ta == tb:
         return f"run {a.run_id}", f"run {b.run_id}"
-    prefix = os.path.commonprefix([ta, tb])
-    prefix = prefix[: prefix.rfind(" ") + 1]
-    return (ta[len(prefix) :], tb[len(prefix) :]) if prefix else (ta, tb)
+    wa, wb = ta.split(" "), tb.split(" ")
+    head = len(os.path.commonprefix([wa, wb]))
+    tail = len(os.path.commonprefix([wa[head:][::-1], wb[head:][::-1]]))
+    da, db = wa[head : len(wa) - tail], wb[head : len(wb) - tail]
+    if not da or not db:
+        return ta, tb
+    return " ".join(da).rstrip(",;:"), " ".join(db).rstrip(",;:")
 
 
 def _plain(s: str) -> str:
