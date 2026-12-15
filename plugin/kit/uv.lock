@@ -1,0 +1,19 @@
+version = 1
+revision = 3
+requires-python = ">=3.10"
+
+[[package]]
+name = "leak-dye"
+version = "0.1.0"
+source = { git = "https://github.com/saademad200/leak-dye?rev=bc2ad5d89b473efa44efe3a4e59ad2109c464666#bc2ad5d89b473efa44efe3a4e59ad2109c464666" }
+
+[[package]]
+name = "leak-dye-plugin-kit"
+version = "0.2.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "leak-dye" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "leak-dye", git = "https://github.com/saademad200/leak-dye?rev=bc2ad5d89b473efa44efe3a4e59ad2109c464666" }]

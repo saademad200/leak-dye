@@ -1,6 +1,6 @@
 [project]
 name = "leak-dye"
-version = "0.1.0"
+version = "0.2.0"
 description = "A leak test for AI assistants: plant invented facts, delete or change them, check the answers."
 readme = "README.md"
 license = {text = "MIT"}
@@ -54,6 +54,10 @@ addopts = "-p no:cacheprovider"
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.ruff.per-file-target-version]
+# The plugin's MCP server runs on the machine's own python3, which may be as old as 3.8.
+"plugin/mcp/*.py" = "py38"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]

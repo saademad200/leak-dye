@@ -27,6 +27,9 @@ $ uv tool install git+https://github.com/saademad200/leak-dye     # the same, wi
 
 To try it once without installing: `uvx --from git+https://github.com/saademad200/leak-dye leakdye demo`.
 
+It also runs as a [Claude Code plugin](#in-claude-code) and as a
+[GitHub Action](#in-ci-the-github-action).
+
 ## Try it with no assistant
 
 `leakdye demo` runs every check against a built-in sample on a simulated clock, so it needs no
@@ -120,15 +123,23 @@ Open WebUI is the first real assistant the kit connects to. With a token for a t
 
 ```console
 $ leakdye doctor openwebui --url http://127.0.0.1:8080 --model <model>   # checks the setup, changes nothing
-$ leakdye run openwebui --url http://127.0.0.1:8080 --model <model>      # every check, about 5 minutes
+$ leakdye plan openwebui --url http://127.0.0.1:8080 --model <model>     # what a run will do, changes nothing
+$ leakdye run --plan leakdye-plan-<run id>.json                          # every check, about 5 minutes
 $ leakdye cleanup openwebui <run id> --url http://127.0.0.1:8080         # after a crash
 $ leakdye compare <run id> <run id>                                      # two runs side by side
 ```
 
-A run adds test documents, so it asks you to confirm that the target is a test space (`--yes` in
-scripts). The token is read only from the environment and never written to the transcript or the
-report. Other assistants plug in as adapters, found by name; `docs/spec.md` describes the interface
-and [CONTRIBUTING.md](CONTRIBUTING.md) says how to write one.
+`leakdye plan` lists each test document and its figure, each step with its planned time and every
+question, then `run --plan` carries out exactly that plan. `leakdye run openwebui ...` without a
+plan works too. A run adds test documents, so it asks you to confirm that the target is a test
+space (`--yes` in scripts), and `doctor`, `plan` and `run` warn when the address does not look like
+one. At the end it removes everything named after the run and nothing else; on Open WebUI it then
+checks that every knowledge base and file that was there before is still there.
+
+The token is read only from the environment. Any copy of it, even one the server quotes back, is
+replaced by `[token]` in the transcript, the report and the terminal. Other assistants plug in as
+adapters, found by name; `docs/spec.md` describes the interface and
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to write one.
 
 The author takes on paid work running leak-dye against in-house assistants and writing adapters
 for them: [saademad200.github.io/work-with-me](https://saademad200.github.io/work-with-me/).
@@ -171,6 +182,42 @@ person takes. Pasting gave the same answer: with only the folder path and one re
 each, sent through Open WebUI's chat and pasted back, 0.11.3 failed and 0.11.4 passed. The runs are
 in [`evidence/openwebui-byhand/`](evidence/openwebui-byhand/).
 
+## In Claude Code
+
+The `plugin/` folder is a Claude Code plugin:
+
+```text
+/plugin marketplace add saademad200/leak-dye
+/plugin install leak-dye@leak-dye
+```
+
+`/leak-dye:demo` runs the demo. `/leak-dye:run` walks through a run on your own assistant: it
+checks the connection, shows you the plan and asks you to confirm the assistant is a test space
+before it runs. `/leak-dye:byhand` gives the command for a by-hand run. The plugin needs `python3` and
+[uv](https://docs.astral.sh/uv/); its setup step installs the kit, pinned to the release's commit.
+[plugin/README.md](plugin/README.md) lists its tools and what each one changes.
+
+## In CI: the GitHub Action
+
+This repository is also a GitHub Action. It runs the kit from its own checkout on the runner's
+Python (3.10 or later), so nothing is installed. For a real assistant it writes the plan to the log, then carries it out:
+
+```yaml
+- uses: saademad200/leak-dye@<commit sha>   # v0.2.0
+  with:
+    adapter: openwebui
+    url: http://127.0.0.1:8080
+    model: <model>
+    token: ${{ secrets.LEAKDYE_TOKEN }}
+```
+
+The step fails on a leak (exit 1), on needs review or not tested (2 or 3, unless you set
+`fail-on: failed`) and on any error (4). An error is never a pass. Its outputs are `verdict`,
+`exit-code`, `run-id` and the paths of the `report`, `transcript`, `json` and `junit` files, and
+the job's summary page starts with the verdict sentence. An address that does not look like a test
+space stops the step unless you set `allow-remote: true`. With `demo: leaky` it runs the built-in
+sample, as this repository's own [self-test](.github/workflows/self-test.yml) does.
+
 ## What it checks
 
 Each way an assistant lets you remove or change a document is checked on its own, because a
@@ -209,7 +256,7 @@ limit is allowed; after it, that check fails. The exact rule behind every result
 | 130 | stopped | Ctrl-C; the test documents were removed |
 
 For CI: `--json FILE` and `--junit FILE` write the result in those formats, and when
-`$GITHUB_STEP_SUMMARY` is set the summary table is added to it. `--fail-on failed` makes only a
+`$GITHUB_STEP_SUMMARY` is set the verdict sentence and the summary table are added to it. `--fail-on failed` makes only a
 fail stop the build.
 
 Every run writes a transcript. `leakdye report <transcript>` rebuilds the report from it, byte for
@@ -225,8 +272,9 @@ quoted it still hold it, and if the assistant repeats from them, the report says
 
 ## Status
 
-Version 0.1.0. The checks, the scoring, the report, the two built-in samples and the Open WebUI
-adapter work, and the known-answer test above passes. Open WebUI's adapter tests three paths
+Version 0.2.0. The checks, the scoring, the report, the two built-in samples, the Open WebUI
+adapter, the Claude Code plugin and the GitHub Action work, and the known-answer test above
+passes. Open WebUI's adapter tests three paths
 (`delete:file`, `delete:folder`, `replace:edit`); Open WebUI also offers shared files, source sync
 and per-person access, which the kit can't test on it yet and reports as not tested. The by-hand
 mode works with any assistant and passes the same known-answer test.

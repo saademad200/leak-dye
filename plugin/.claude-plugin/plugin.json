@@ -1,0 +1,38 @@
+{
+  "name": "leak-dye",
+  "version": "0.2.0",
+  "description": "Test whether an AI assistant that answers from documents stops using a document once you delete or replace it.",
+  "author": {
+    "name": "Syed Saad Hasan Emad",
+    "url": "https://github.com/saademad200"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/saademad200/leak-dye",
+  "repository": "https://github.com/saademad200/leak-dye",
+  "keywords": [
+    "rag",
+    "testing",
+    "privacy",
+    "deletion",
+    "open-webui"
+  ],
+  "mcpServers": {
+    "leak-dye": {
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/mcp/server.py"
+      ],
+      "env": {
+        "LEAKDYE_PLUGIN_DATA": "${CLAUDE_PLUGIN_DATA}",
+        "LEAKDYE_PROJECT": "${CLAUDE_PROJECT_DIR}"
+      }
+    }
+  },
+  "network": {
+    "hosts": [
+      "github.com",
+      "pypi.org",
+      "files.pythonhosted.org"
+    ]
+  }
+}

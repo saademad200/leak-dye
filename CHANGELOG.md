@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.2.0
+
+### Claude Code plugin
+
+- `plugin/` is a Claude Code plugin, installed from this repository as a marketplace. Its commands
+  are `/leak-dye:demo`, `/leak-dye:run`, a guided run that shows the plan and asks before it
+  changes anything, and `/leak-dye:byhand`. A skill explains how to read a result.
+- Its MCP server uses only Python's standard library and starts on Python 3.8. A setup tool
+  installs the kit into the plugin's data folder, pinned to this release's commit by
+  `plugin/kit/uv.lock`.
+- Each tool states whether it changes anything. A run carries out only a plan made by `plan_run`,
+  and refuses an address that does not look like a test space unless you confirm it is one.
+
+### GitHub Action
+
+- The repository is a GitHub Action (`action.yml`). It runs the kit from its own checkout, writes
+  the plan to the log before a real run, and sets `verdict`, `exit-code`, `run-id` and the paths of
+  the report, transcript, JSON and JUnit files. An error is never a pass.
+- A self-test workflow runs the checks, starts the plugin's server on Python 3.8, then runs the
+  Action on the built-in samples, an unreachable assistant and a public address.
+
+### Running
+
+- `leakdye plan` writes what a run will add, change and ask, changing nothing, and
+  `leakdye run --plan` carries out exactly that plan, once.
+- `doctor`, `plan` and `run` warn when the address does not look like a test space.
+- On Open WebUI, a run lists the knowledge bases and files before it starts and after cleanup, and
+  reports any that went missing.
+- `leakdye standin --host` listens on another address, such as a container network's gateway.
+- `python -m leakdye` works like the `leakdye` command.
+
+### Output
+
+- Any copy of the token, even one a server quotes back, is replaced by `[token]` in the transcript,
+  on the terminal and in everything built from the transcript.
+- The CI step summary starts with the verdict sentence.
+- Reports and compare pages from 0.1.0 transcripts rebuild byte for byte.
+
 ## 0.1.0
 
 The first public release.

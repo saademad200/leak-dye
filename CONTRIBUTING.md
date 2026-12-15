@@ -12,11 +12,12 @@ $ uv sync
 $ uv run pytest
 $ uv run ruff check .
 $ uv run ruff format --check .
-$ uv run mypy leakdye tests
+$ uv run mypy leakdye tests action plugin/mcp/server.py
 ```
 
-All four should pass before a change is merged. Tests use no outside network: the servers they
-need, such as a fake Open WebUI and the stand-in model, run on 127.0.0.1.
+All four should pass before a change is merged; the self-test workflow runs them on Python 3.10
+and 3.13, then tests the GitHub Action on the built-in samples. Tests use no outside network: the
+servers they need, such as a fake Open WebUI and the stand-in model, run on 127.0.0.1.
 
 ## Reporting a result that looks wrong
 
@@ -52,3 +53,23 @@ in [design/design-notes.md](design/design-notes.md). Three rules are covered by 
 `uv run python -I tests/design_states.py OUT` writes a report for each state (pass, fail, needs
 review, not tested, chat-history findings, very long answers, compare) into the folder `OUT`, so
 you can look at all of them after a change.
+
+## Working on the plugin and the Action
+
+The Claude Code plugin is in `plugin/`. Its MCP server, `plugin/mcp/server.py`, uses only the
+standard library and must keep running on Python 3.8. To try the plugin with your changes to the
+kit, point it at your clone instead of the pinned commit, then load it from the folder. The server
+then starts the kit with its own `python3`, so that one needs to be 3.10 or later:
+
+```console
+$ export LEAKDYE_PLUGIN_KIT=$PWD
+$ claude --plugin-dir plugin
+$ claude plugin validate plugin --profile directory --strict
+```
+
+`plugin/kit/uv.lock` pins the kit to one commit of this repository. A release moves the pin to the
+release's commit; between releases it does not change.
+
+The GitHub Action is `action.yml` and `action/leakdye_action.py`. Inputs reach the step only as
+environment variables, never inside the script. `tests/test_action.py` runs the step as the runner
+does.

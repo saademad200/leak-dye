@@ -1,0 +1,16 @@
+{
+  "name": "leak-dye",
+  "owner": {
+    "name": "Syed Saad Hasan Emad",
+    "url": "https://github.com/saademad200"
+  },
+  "description": "leak-dye: test whether an AI assistant stops answering from documents once you delete or replace them.",
+  "plugins": [
+    {
+      "name": "leak-dye",
+      "source": "./plugin",
+      "description": "Test whether an AI assistant that answers from documents stops using a document once you delete or replace it.",
+      "category": "testing"
+    }
+  ]
+}

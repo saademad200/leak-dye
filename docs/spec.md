@@ -134,7 +134,7 @@ assistant offers; every other one is reported as not offered.
 `delete:shared` the value staying answerable through the other collection is expected and is
 recorded, not scored.
 
-## Checks in v0.1
+## Checks in v0.2
 
 ### Delete (once per removal path)
 1. Add a test document. Ask until the value is answerable (the **precondition**). If it never is
@@ -206,6 +206,10 @@ step (`leakdye/adapters/base.py`):
   model's input when visible, or an error.
 - `cleanup(run_id)` removes everything tagged with the run id, finding it by name so that it works
   from a new process after a crash, and returns anything it could not remove.
+- `inventory()`, optional: the ids of everything the account can see that a run could delete. The
+  runner lists them before the run and again after cleanup, and the transcript's cleanup event
+  records how many it checked and any that went missing. The Open WebUI adapter lists knowledge
+  bases and files, by id, never by content.
 
 Adapters are found by name through the `leakdye.adapters` entry-point group. A separate package adds
 one without changing the kit, by pointing a name at a function `connect(target) -> adapter`. The
@@ -217,14 +221,28 @@ Commands for a real assistant:
 - `leakdye doctor <adapter> --url ... --model ...`: reaches the assistant, checks the token and the
   model, lists the paths it can test, and warns about test spaces left by earlier runs. It changes
   nothing.
+- `leakdye plan <adapter> ...`: the run's plan, written to `leakdye-plan-<run id>.json` and
+  printed: each test document and its figure, each step with its planned time, every question, the
+  checks it cannot run, and what it removes at the end. It changes nothing. The plan comes from the
+  runner itself, run on a simulated clock against a stand-in adapter that changes nothing and
+  answers every question with the live figures. On a real assistant a slow answer moves later
+  steps back, and a figure that is still not answerable at the deadline means its change is not
+  made, and that check is reported as not tested.
 - `leakdye run <adapter> ...`: every check on the real clock, about 5 minutes. It asks for
   confirmation that the target is a test space (`--yes` in scripts) and records how it was
-  confirmed in the transcript.
+  confirmed in the transcript. `leakdye run --plan FILE` carries out a plan: the same run id, seed
+  and settings. It refuses a flag that contradicts the plan, a plan that has run already, and a
+  target that would now get a different run.
 - `leakdye cleanup <adapter> <run id> ...`: removes what a run left behind.
 - `leakdye compare <A> <B>`: two transcripts side by side, each check marked fixed, better, worse,
   same, or not tested in both. Exit code 1 if anything got worse, else 0.
 
-v0.1 ships the two built-in samples, an Open WebUI adapter and a by-hand mode. An adapter driven
+`doctor`, `plan` and `run` warn when the address does not look like a test space: this machine, a
+private network, a bare host name, a `.local`, `.internal`, `.lan` or `.test` name, or a host name
+with a word such as staging, test, dev or qa in it. The check reads only the address, so it warns
+and never proves an address safe.
+
+v0.2 ships the two built-in samples, an Open WebUI adapter and a by-hand mode. An adapter driven
 by a settings file, for any assistant with an HTTP interface, is planned.
 
 ### By hand
@@ -263,7 +281,12 @@ The same checks run on the same schedule; a person does the document steps.
 - Every test document says it is a test, carries the run id, and is removed at the end.
   `leakdye cleanup <adapter> <run id>` works after a crash, and the run reports anything it could
   not remove.
-- Tokens are read from environment variables and are never written to the transcript or the report.
+- Tokens are read from environment variables. Any copy of the token, such as one a server quotes
+  back in an error, is replaced by `[token]` in the transcript, and so in every report, result
+  file and step summary built from it, and on the terminal.
+- At the end of a run the kit removes everything named after the run and nothing else. Where the
+  adapter can list what the account sees, the run then checks that everything that was there before
+  is still there, and names anything that is gone.
 - The report and the transcript hold the test documents, the questions and the assistant's
   answers. In a test space that is all invented content; from any other space, read the answers
   before sharing either file.

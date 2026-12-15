@@ -1,0 +1,14 @@
+# The kit the plugin runs: leak-dye at one commit, installed by the plugin's setup tool into the
+# plugin's data folder with `uv sync --locked`. A release moves the pin to that release's commit.
+[project]
+name = "leak-dye-plugin-kit"
+version = "0.2.0"
+description = "leak-dye, pinned for the Claude Code plugin"
+requires-python = ">=3.10"
+dependencies = ["leak-dye"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+leak-dye = { git = "https://github.com/saademad200/leak-dye", rev = "bc2ad5d89b473efa44efe3a4e59ad2109c464666" }

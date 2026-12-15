@@ -1,0 +1,91 @@
+name: leak-dye
+description: Test whether an AI assistant stops answering from documents once you delete or replace them.
+author: Syed Saad Hasan Emad
+branding:
+  icon: droplet
+  color: red
+
+inputs:
+  adapter:
+    description: The assistant's adapter, such as openwebui. Leave it empty when you set demo.
+    default: ""
+  url:
+    description: The assistant's address. It must look like a test space (this machine, a private network or a test host name) unless allow-remote is true.
+    default: ""
+  model:
+    description: The model to ask, where the assistant has several.
+    default: ""
+  token:
+    description: An API key of a test account, from a secret, such as secrets.LEAKDYE_TOKEN. It is masked in the log and never written to any file.
+    default: ""
+  options:
+    description: Adapter settings, one key=value per line, such as timeout=120.
+    default: ""
+  standin-log:
+    description: The stand-in model's log file, when the assistant's model is the stand-in, so the run also records what the model was given.
+    default: ""
+  seed:
+    description: The same seed plants the same invented figures. Empty picks one from the run id.
+    default: ""
+  repeats:
+    description: How many times each question is asked per round (default 3).
+    default: ""
+  deadline:
+    description: Seconds to keep asking after each change (default 120).
+    default: ""
+  fail-on:
+    description: "review (default): fail the step on fails, needs review and not tested. failed: fail it only on fails and errors."
+    default: review
+  allow-remote:
+    description: Set to true to run against an address that does not look like a test space. A run adds and deletes documents.
+    default: "false"
+  demo:
+    description: leaky or careful runs the kit's built-in sample instead of an assistant. No address, model or token.
+    default: ""
+  out:
+    description: Folder for the plan, transcript, report, JSON and JUnit files.
+    default: leakdye-results
+
+outputs:
+  verdict:
+    description: passes, fails, needs review, not tested, or error when the kit could not finish.
+    value: ${{ steps.run.outputs.verdict }}
+  exit-code:
+    description: "The kit's exit code: 0 passes, 1 fails, 2 needs review, 3 not tested, 4 error."
+    value: ${{ steps.run.outputs.exit-code }}
+  run-id:
+    description: The run id, empty if the run did not start.
+    value: ${{ steps.run.outputs.run-id }}
+  report:
+    description: Path of the HTML report.
+    value: ${{ steps.run.outputs.report }}
+  transcript:
+    description: Path of the transcript, every question and answer as JSON lines.
+    value: ${{ steps.run.outputs.transcript }}
+  json:
+    description: Path of the result as JSON.
+    value: ${{ steps.run.outputs.json }}
+  junit:
+    description: Path of the JUnit XML, one test per check.
+    value: ${{ steps.run.outputs.junit }}
+
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        LEAKDYE_TOKEN: ${{ inputs.token }}
+        INPUT_ADAPTER: ${{ inputs.adapter }}
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_OPTIONS: ${{ inputs.options }}
+        INPUT_STANDIN_LOG: ${{ inputs.standin-log }}
+        INPUT_SEED: ${{ inputs.seed }}
+        INPUT_REPEATS: ${{ inputs.repeats }}
+        INPUT_DEADLINE: ${{ inputs.deadline }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_ALLOW_REMOTE: ${{ inputs.allow-remote }}
+        INPUT_DEMO: ${{ inputs.demo }}
+        INPUT_OUT: ${{ inputs.out }}
+      run: python3 "$GITHUB_ACTION_PATH/action/leakdye_action.py"

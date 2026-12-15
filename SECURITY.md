@@ -10,7 +10,10 @@ Problems worth reporting privately include:
 - a token appearing in a transcript, a report, the JSON or JUnit output, or the terminal;
 - a run or `leakdye cleanup` deleting anything the run did not add;
 - text from an answer or a test document running as script when a report is opened;
-- the stand-in model server (`leakdye standin`) accepting connections from other machines.
+- the stand-in model server (`leakdye standin`) accepting connections from other machines when
+  it was started without `--host`;
+- the Claude Code plugin or the GitHub Action passing the token anywhere except the kit's
+  environment, or a plugin tool changing the assistant without a plan you were shown.
 
 Include the version (`leakdye --version`), the command you ran and what happened. If you attach a
 transcript, read it first: it holds the test documents, the questions and the assistant's answers.
@@ -29,8 +32,16 @@ The Open WebUI adapter works inside a knowledge base it creates and names after 
 `leakdye cleanup openwebui <run id>` deletes that knowledge base and the files whose names start
 with `leakdye-<run id>-`, and lists anything it could not remove.
 
-The token is read from `$LEAKDYE_TOKEN` and is never written to the transcript or the report. Use
-a token for a test account.
+When the adapter can list what the account sees, as the Open WebUI adapter can, the run lists the
+knowledge bases and files before it starts and again after cleanup, and names any that are gone.
+
+The token is read from `$LEAKDYE_TOKEN`. Any copy of it, even one the server quotes back, is
+replaced by `[token]` in the transcript, the report and the terminal. Use a token for a test
+account.
+
+`leakdye standin` listens on 127.0.0.1 unless `--host` names another address, and it prints a
+warning when it does. It has no authentication: give it another address only on a network you
+control, such as a container network on your own machine.
 
 ## When leak-dye finds a problem in someone else's product
 
