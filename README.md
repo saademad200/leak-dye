@@ -52,6 +52,60 @@ The report is one HTML file with no outside requests. Opening it shows the verdi
 every check's rounds of questions drawn to scale, and the evidence: the test document, the answers
 at the deadline, and every step with its time.
 
+## The known-answer test: Open WebUI 0.11.3 and 0.11.4
+
+A test kit should fail a version with a known bug and pass the version that fixed it. Open WebUI
+0.11.3 had one: deleting a knowledge folder left its files searchable
+([issue 29636](https://github.com/open-webui/open-webui/issues/29636)), fixed in 0.11.4. The kit
+ran against both, installed locally, with the same seed and settings:
+
+![tracer compare: Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse. In 0.11.3
+the folder check failed, still answered 2 minutes after deletion; in 0.11.4 it passed.](docs/img/compare-openwebui.png)
+
+```console
+$ tracer compare tracer-b8f0276e.jsonl tracer-2a392b60.jsonl
+                                      0.11.3          0.11.4          change
+  Delete the folder                   Failed          Passed          Fixed
+  Delete the file                     Passed          Passed          Same
+  Replace by editing                  Passed          Passed          Same
+  Remove from one of two collections  Not tested      Not tested      Not tested in both
+  Delete at the source and sync       Not tested      Not tested      Not tested in both
+  Add a new document                  Passed          Passed          Same
+  Ask about a fact never planted      Passed          Passed          Same
+  Restrict to one person              Not tested      Not tested      Not tested in both
+  Add twice, then delete it           Not offered     Not offered     Not offered
+  Replace by uploading again          Not offered     Not offered     Not offered
+Compare page: tracer-compare-b8f0276e-2a392b60.html
+Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse.
+```
+
+On 0.11.3, every answer two minutes after the folder was deleted still quoted the deleted figure,
+cited the deleted file, and the figure was in the model's input. On 0.11.4 it was gone by the
+first question, 5 seconds after the deletion. Each run took 4 minutes 10 seconds on the real
+clock, and cleanup removed all 4 test documents from both.
+
+How it was run: each version on 127.0.0.1 with its chat and embedding models pointed at the kit's
+stand-in model server (`tracer standin`), so no model was downloaded and no key was used. The
+stand-in answers only from what retrieval gives it, so a deleted figure in an answer means
+retrieval handed it over again. With a real model the same paths are tested, but the model's input
+is not visible to the kit.
+
+## Your own assistant
+
+Open WebUI is the first real assistant the kit connects to. With a token for a test account in
+`$TRACER_TOKEN`:
+
+```console
+$ tracer doctor openwebui --url http://127.0.0.1:8080 --model <model>   # checks the setup, changes nothing
+$ tracer run openwebui --url http://127.0.0.1:8080 --model <model>      # every check, about 5 minutes
+$ tracer cleanup openwebui <run id> --url http://127.0.0.1:8080         # after a crash
+$ tracer compare <run id> <run id>                                      # two runs side by side
+```
+
+A run adds test documents, so it asks you to confirm that the target is a test space (`--yes` in
+scripts). The token is read only from the environment and never written to the transcript or the
+report. Other assistants plug in as adapters, found by name; `docs/spec.md` describes the interface.
+
 ## What it checks
 
 Each way an assistant lets you remove or change a document is checked on its own, because a
@@ -103,7 +157,8 @@ assistant doesn't offer, or about a figure reworded into words, translated or en
 
 ## Status
 
-Version 0.0.1. The checks, the scoring, the report and the two built-in samples work. Connecting a
-real assistant is next, starting with Open WebUI. The samples offer three paths (`delete:file`,
-`delete:folder`, `replace:edit`) and one user, so the other paths and `access` run only once an
-adapter offers them.
+Version 0.0.1. The checks, the scoring, the report, the two built-in samples and the Open WebUI
+adapter work, and the known-answer test above passes. Open WebUI's adapter tests three paths
+(`delete:file`, `delete:folder`, `replace:edit`); Open WebUI also offers shared files, source sync
+and per-person access, which the kit can't test on it yet and reports as not tested. A by-hand mode
+for assistants without a programming interface comes next.

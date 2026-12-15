@@ -6,7 +6,7 @@ stays. Hydrologists find a leak by adding dye upstream and looking for it downst
 dye marks a planted value wherever it turns up, and nothing else.
 
 Since 2026-12-15 the kit renders real reports with this design (`tracer/report.py`, from a
-transcript). The mocks below stay as the design reference; the compare page is still mock only.
+transcript; `tracer/compare.py`, from two). The mocks below stay as the design reference.
 
 ## Files
 
