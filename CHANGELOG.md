@@ -2,6 +2,14 @@
 
 ## 0.3.0
 
+### Breaking change: Python 3.11 or later
+
+- The kit needs Python 3.11 or later; 0.2.0 ran on 3.10. The http adapter reads its config with
+  the standard library's TOML reader, which arrived in 3.11. On Python 3.10, stay on 0.2.0.
+- The GitHub Action stops with an error on an older Python and says to add
+  `actions/setup-python` first. The plugin's server still starts on Python 3.8; the kit its setup
+  installs needs 3.11.
+
 ### Any assistant with an HTTP API
 
 - The `http` adapter tests an assistant described by a TOML config file: the requests that set up
@@ -37,8 +45,6 @@
 
 ### Other changes
 
-- The kit needs Python 3.11 or later (it needed 3.10), for the standard library's TOML reader. The
-  plugin's server still starts on Python 3.8.
 - The cleanup command that `run` prints after an incomplete cleanup now includes `--model`.
 
 ## 0.2.0
