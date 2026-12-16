@@ -256,7 +256,7 @@ Python (3.11 or later), so nothing is installed. For a real assistant it writes 
 log, then carries it out:
 
 ```yaml
-- uses: saademad200/leak-dye@<commit sha>   # v0.3.0
+- uses: saademad200/leak-dye@<commit sha>   # v0.4.0
   with:
     adapter: openwebui
     url: http://127.0.0.1:8080
@@ -329,7 +329,7 @@ quoted it still hold it, and if the assistant repeats from them, the report says
 
 ## Status
 
-Version 0.3.0. The checks, the scoring, the report, the two built-in samples, the Open WebUI
+Version 0.4.0. The checks, the scoring, the report, the two built-in samples, the Open WebUI
 adapter, the http adapter, the Claude Code plugin and the GitHub Action work, and the known-answer
 test above passes. Open WebUI's adapter tests three paths
 (`delete:file`, `delete:folder`, `replace:edit`); Open WebUI also offers shared files, source sync

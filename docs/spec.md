@@ -125,7 +125,7 @@ assistant offers; every other one is reported as not offered.
 | `delete:file` | Delete the file | Remove the one file holding the fact. |
 | `delete:folder` | Delete the folder | Delete the folder holding the file, with the files inside. |
 | `delete:shared` | Remove from one of two collections | Add the file to two collections, remove it from one, and ask in a conversation that searches only that one. |
-| `delete:twice` | Add twice, then delete it | Add the same file twice, then delete every copy the assistant lists. |
+| `delete:twice` | Add twice, then delete it | Add the same file twice, by uploading it twice or by adding the stored file again, then delete it: each upload, or the stored file once. |
 | `sync:source` | Delete at the source and sync | Delete the file in the connected source, then start a sync. The change time is when the sync request returns. |
 | `replace:edit` | Replace by editing | Edit the document in place, from value A to value B. |
 | `replace:upload` | Replace by uploading again | Upload version 2 under the same name, replacing version 1. |
@@ -250,7 +250,7 @@ private network, a bare host name, a `.local`, `.internal`, `.lan` or `.test` na
 with a word such as staging, test, dev or qa in it. The check reads only the address, so it warns
 and never proves an address safe.
 
-v0.3 ships the two built-in samples, an Open WebUI adapter, the http adapter and a by-hand mode.
+v0.4 ships the two built-in samples, an Open WebUI adapter, the http adapter and a by-hand mode.
 
 ### By hand
 
