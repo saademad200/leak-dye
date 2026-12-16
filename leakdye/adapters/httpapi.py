@@ -134,12 +134,14 @@ def _read(resp: Any, start: float, timeout: float, limit: int, late: str) -> byt
     length = resp.headers.get("Content-Length")
     if length and length.isdigit() and int(length) > limit:
         raise HttpError(too_big)
+    # read1 returns whatever has arrived, so a server that drips bytes still meets the time limit.
+    read = getattr(resp, "read1", resp.read)
     chunks: list[bytes] = []
     size = 0
     while True:
         if time.monotonic() - start > timeout:
             raise HttpError(late)
-        chunk = resp.read(65536)
+        chunk = read(65536)
         if not chunk:
             return b"".join(chunks)
         size += len(chunk)
@@ -163,7 +165,8 @@ def private_host(host: str, resolve: Callable[[str], list[str]] | None = None) -
     if host == "localhost" or host.endswith(".localhost"):
         return True
     try:
-        addresses = [host] if ipaddress.ip_address(host) else []
+        ipaddress.ip_address(host)
+        addresses = [host]
     except ValueError:
         try:
             addresses = (resolve or _resolve)(host)
@@ -457,7 +460,10 @@ class HttpAdapter:
         for check in c.checks:
             try:
                 got = self.call(check.request, {"model": self.model})
-                shown = check.show.one(got) if check.show else "reached"
+                if check.show is None:
+                    shown: Any = "reached"
+                else:
+                    shown = check.show.find(got) if check.show.many else check.show.one(got)
                 out.append((True, f"{check.label}: {_short(shown)}"))
             except (AdapterError, PathError) as exc:
                 out.append((False, f"{check.label}: {exc}"))

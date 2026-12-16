@@ -1,0 +1,53 @@
+# The test fake in tests/fake_simple_rag.py: a deliberately different API from Open WebUI. One
+# flat document store with whole-number ids, two credentials, conversation ids kept by the
+# server, a flat citation list, and paged lists with no total.
+
+[assistant]
+name = "Simple RAG"
+url = "http://127.0.0.1:8765"
+version = { get = "/v2/info", value = "$.build.version" }
+
+[auth]
+headers = { Authorization = "Bearer {env.LEAKDYE_TOKEN}", X-Api-Key = "{env.SIMPLE_KEY}" }
+
+[paths]
+not_offered = { "delete:folder" = "Simple RAG has no folders.", "replace:edit" = "Simple RAG documents cannot be edited." }
+
+[[check]]
+get = "/v2/whoami"
+show = "$.key"
+label = "Key in use"
+
+[[add]]
+post = "/v2/documents"
+json = { name = "{doc.filename}", content = "{doc.text}" }
+capture = { id = "$.document.id" }
+
+[[remove.file]]
+delete = "/v2/documents/{id}"
+
+# A new version replaces the old one: delete it, then upload the new text.
+[[change.upload]]
+delete = "/v2/documents/{id}"
+
+[[change.upload]]
+post = "/v2/documents"
+json = { name = "{doc.filename}", content = "{doc.text}" }
+capture = { id = "$.document.id" }
+
+[ask]
+post = "/v2/ask"
+json = { query = "{question}", conversation_id = "{conversation}" }
+answer = "$.reply.text"
+sources = "$.citations[*].document_name"
+conversation = "id"
+conversation_id = "$.conversation_id"
+
+[[cleanup]]
+list = { get = "/v2/documents?page={page}", items = "$.data", pages = true }
+match = { name = "$.name", starts_with = "{space}-" }
+delete = "/v2/documents/{item.id}"
+
+[[inventory]]
+list = { get = "/v2/documents?page={page}", items = "$.data", pages = true }
+id = "document {item.id}"

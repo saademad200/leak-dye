@@ -1,0 +1,97 @@
+# leak-dye config for Open WebUI 0.11, for the http adapter. docs/adapters/http.md explains every key.
+#
+#   export LEAKDYE_TOKEN=...        # an API key of a test account
+#   leakdye doctor http --config examples/openwebui.toml --model leakdye-standin
+#   leakdye plan   http --config examples/openwebui.toml --model leakdye-standin
+#
+# It makes the same requests as the built-in `openwebui` adapter: one knowledge base per run, one
+# folder per document, and the question asked with the knowledge base attached.
+
+[assistant]
+name = "Open WebUI"
+url = "http://127.0.0.1:8080"                        # --url overrides it
+version = { get = "/api/version", value = "$.version" }
+
+[auth]
+headers = { Authorization = "Bearer {env.LEAKDYE_TOKEN}" }
+
+[limits]
+timeout_s = 120                                      # processing an upload can take a while
+
+[paths]
+not_offered = { "delete:twice" = 'Open WebUI refuses the same content twice in one knowledge base ("Duplicate content detected").', "replace:upload" = "Open WebUI has no upload that replaces a file; editing it in place is its way to change one." }
+untested = { "delete:shared" = "Open WebUI lets one file sit in two knowledge bases; the kit can't test that path on it yet.", "sync:source" = "Open WebUI can fill a knowledge base from an outside source; the kit can't test syncing it yet.", access = "Open WebUI can limit a knowledge base to chosen people; the kit can't run this check on it yet." }
+
+# doctor only: what the token can see.
+[[check]]
+get = "/api/v1/auths/"
+show = "$.name"
+label = "Signed in as"
+
+[[check]]
+get = "/api/models"
+show = "$.data[*].id"
+label = "Models"
+
+# Once per run: the test space, a knowledge base named after the run.
+[[space]]
+post = "/api/v1/knowledge/create"
+json = { name = "{space}", description = "Test space for a leak-dye run. Every document in it is invented." }
+capture = { kb = "$.id" }
+
+# Once per folder the run uses.
+[[place]]
+post = "/api/v1/knowledge/{kb}/dirs/create"
+json = { name = "{place}" }
+capture = { folder = "$.id" }
+
+# Once per document: upload the file, then put it in the folder.
+[[add]]
+post = "/api/v1/files/?process=true&process_in_background=false"
+multipart = { file = { filename = "{doc.filename}", text = "{doc.text}", type = "text/markdown" } }
+capture = { file = "$.id" }
+
+[[add]]
+post = "/api/v1/knowledge/{kb}/file/add"
+json = { file_id = "{file}", directory_id = "{folder}" }
+
+# delete:file takes the file out of the knowledge base.
+[[remove.file]]
+post = "/api/v1/knowledge/{kb}/file/remove"
+json = { file_id = "{file}" }
+
+# delete:folder deletes the folder, with the file inside.
+[[remove.folder]]
+delete = "/api/v1/knowledge/{kb}/dirs/{folder}/delete?move_files=false"
+
+# replace:edit changes the file's text in place.
+[[change.edit]]
+post = "/api/v1/files/{file}/data/content/update"
+json = { content = "{doc.text}" }
+
+[ask]
+post = "/api/chat/completions"
+json = { model = "{model}", stream = false, messages = "{messages}", files = [{ type = "collection", id = "{kb}" }] }
+answer = "$.choices[0].message.content"
+sources = "$.sources[*].metadata[*].name"
+conversation = "history"                             # the whole chat is sent with each question
+
+# After the run, or later with `leakdye cleanup`: found by name, so it works after a crash.
+[[cleanup]]
+list = { get = "/api/v1/knowledge/?page={page}", items = "$.items", total = "$.total", pages = true }
+match = { name = "$.name", equals = "{space}" }
+delete = "/api/v1/knowledge/{item.id}/delete"
+
+[[cleanup]]
+list = { get = "/api/v1/files/?page={page}&content=false", items = "$.items", total = "$.total", pages = true }
+match = { name = "$.filename", starts_with = "{space}-" }
+delete = "/api/v1/files/{item.id}"
+
+# Before the run and after cleanup: everything the account can see, to check nothing else went.
+[[inventory]]
+list = { get = "/api/v1/knowledge/?page={page}", items = "$.items", total = "$.total", pages = true }
+id = "knowledge base {item.id}"
+
+[[inventory]]
+list = { get = "/api/v1/files/?page={page}&content=false", items = "$.items", total = "$.total", pages = true }
+id = "file {item.id}"

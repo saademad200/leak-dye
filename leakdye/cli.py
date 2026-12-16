@@ -495,6 +495,7 @@ def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
     if (view.cleanup or {}).get("left") or (view.cleanup or {}).get("error"):
         again = ["leakdye", "cleanup", args.adapter, run_id]
         again += ["--url", args.url] if args.url else []
+        again += ["--model", args.model] if args.model else []
         again += ["--config", args.config] if args.config else []
         for kv in args.set or []:
             again += ["--set", kv]
