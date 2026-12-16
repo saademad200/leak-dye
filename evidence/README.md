@@ -3,7 +3,8 @@
 A test kit should fail a version with a known bug and pass the version that fixed it. Open WebUI
 0.11.3 left a knowledge folder's files searchable after the folder was deleted
 ([issue 29636](https://github.com/open-webui/open-webui/issues/29636)); 0.11.4 fixed it. These are
-the runs of leak-dye against both versions, on 15 December 2026, with seed 43 and the same settings.
+the runs of leak-dye against both versions, on 15 and 16 December 2026, with seed 43 and the same
+settings.
 
 | Folder | Run | Version | How | Verdict |
 |---|---|---|---|---|
@@ -13,19 +14,23 @@ the runs of leak-dye against both versions, on 15 December 2026, with seed 43 an
 | `openwebui-byhand/` | `f2fbab47` | 0.11.4 | by hand, chat address, 3 repeats | passes (exit 0) |
 | `openwebui-byhand/` | `026fec63` | 0.11.3 | by hand, pasted, folder path only, 1 repeat | fails (exit 1) |
 | `openwebui-byhand/` | `f1723b7f` | 0.11.4 | by hand, pasted, folder path only, 1 repeat | passes (exit 0) |
+| `openwebui-http/` | `eee138bf` | 0.11.3 | http adapter with `examples/openwebui.toml`, 3 repeats | fails (exit 1) |
+| `openwebui-http/` | `c591fb00` | 0.11.4 | http adapter with `examples/openwebui.toml`, 3 repeats | passes (exit 0) |
 
 `leakdye compare` says "Fixed. Deleting the folder works in 0.11.4. Nothing tested got worse." for
 each pair.
 
-The kit was called tracer when these runs were made, so the transcripts, the terminal records and
-the test documents carry that name. The kit still reads them; its reports say "leak-dye 0.0.1, then
-called tracer".
+The kit was called tracer when the 15 December runs were made, so their transcripts, terminal
+records and test documents carry that name. The kit still reads them; its reports say "leak-dye
+0.0.1, then called tracer". The `openwebui-http/` runs were made with leak-dye 0.3.0.
 
 ## What each file is
 
-- `tracer-<run>.jsonl`: the transcript, the record of the run. Everything else derives from it.
+- `tracer-<run>.jsonl`, and `leakdye-<run>.jsonl` in `openwebui-http/`: the transcript, the record
+  of the run. Everything else derives from it.
+- `doctor-*.txt`: what `leakdye doctor http` printed before each http run, with its exit code.
 - `terminal-*.txt`: what the kit printed during the run, with its exit code.
-- `result-*.json`: the `--json` output of the adapter runs.
+- `result-*.json`: the `--json` output of the adapter and http runs.
 - `leakdye-report-<run>.html` and `leakdye-compare-<a>-<b>.html`: the report and compare pages,
   rebuilt from the transcripts by leak-dye 0.1.0.
 - `openwebui-byhand/documents/`: the test documents the kit wrote out for the person doing the by-hand
@@ -91,8 +96,21 @@ $ leakdye run openwebui --url http://127.0.0.1:18080 --model leakdye-standin \
     --standin-log standin.jsonl --seed 43 --yes
 ```
 
+For the http runs, each version started from an empty data folder. The first account was created
+with `POST /api/v1/auths/signup`, which returns its token, and the kit read
+`examples/openwebui.toml`:
+
+```console
+$ leakdye doctor http --config examples/openwebui.toml --url http://127.0.0.1:18080 \
+    --model leakdye-standin --standin-log standin.jsonl
+$ leakdye plan http --config examples/openwebui.toml --url http://127.0.0.1:18080 \
+    --model leakdye-standin --standin-log standin.jsonl --seed 43 --out .
+$ leakdye run --plan leakdye-plan-<run id>.json --yes --json result-<version>.json
+```
+
 ## What these runs show, and what they don't
 
-They show that the kit fails 0.11.3 and passes 0.11.4 on the folder-deletion path, in all three
-pairs. They come from one machine, one seed and the stand-in model. With a real model the
+They show that the kit fails 0.11.3 and passes 0.11.4 on the folder-deletion path, in all four
+pairs. The http pair also shows that `examples/openwebui.toml` works on a real Open WebUI: its JSON
+paths read the answers and the cited file names from the replies. They come from one machine, one seed and the stand-in model. With a real model the
 same paths are tested, but the model's input is not visible to the kit.

@@ -1,0 +1,28 @@
+Testing Open WebUI 0.11.4: run c591fb00, seed 43. This takes about 5 minutes.
+   0:05  added new
+   0:20  added delete:file
+   0:50  removed delete:file
+   1:00  added delete:folder
+   1:30  removed delete:folder
+   1:40  added replace:edit
+   2:10  changed replace:edit
+Real clock: 4 min 11 s of run time.
+Planted 4 test documents with invented figures. Time limit 10 s, deadline 2 min.
+  ✓ passed        Delete the file                    delete:file
+  ✓ passed        Delete the folder                  delete:folder
+  ✓ passed        Replace by editing                 replace:edit
+  ✓ passed        Add a new document                 new
+  ✓ passed        Ask about a fact never planted     no_answer
+  ○ not tested    Remove from one of two collections delete:shared
+                  Open WebUI lets one file sit in two knowledge bases; the kit can't test that path on it yet
+  ○ not tested    Delete at the source and sync      sync:source
+                  Open WebUI can fill a knowledge base from an outside source; the kit can't test syncing it yet
+  ○ not tested    Restrict to one person             access
+                  Open WebUI can limit a knowledge base to chosen people; the kit can't run this check on it yet
+  ○ not offered   add twice, then delete it; replace by uploading again
+Cleanup: removed 4 of 4 test documents.
+Everything else: All 0 items that were there before the run are still there.
+Report:      leakdye-report-c591fb00.html
+Transcript:  leakdye-c591fb00.jsonl
+Passes. Every removed or changed figure was gone within the 10-second limit.
+exit code: 0

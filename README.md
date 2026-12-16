@@ -182,8 +182,13 @@ $ leakdye plan http --config assistant.toml --model <model>
 `doctor` checks the file before anything is sent. Where it can, it asks one test question and
 shows what the file reads from the reply, so a wrong path shows up before a run adds anything.
 The file's `[auth]` reads credentials from environment variables, and each value is hidden like the
-token. [`examples/openwebui.toml`](examples/openwebui.toml) describes Open WebUI
-0.11 in full, and [docs/adapters/http.md](docs/adapters/http.md) documents every key.
+token. [`examples/openwebui.toml`](examples/openwebui.toml) describes Open WebUI 0.11 in full, and
+[docs/adapters/http.md](docs/adapters/http.md) documents every key.
+
+With that file in place of the Python adapter, the known-answer test above gives the same result:
+0.11.3 fails folder deletion, 0.11.4 passes, and `leakdye compare` says "Fixed. Deleting the
+folder works in 0.11.4. Nothing tested got worse." The runs are in
+[`evidence/openwebui-http/`](evidence/openwebui-http/).
 
 Assistants that need more than a config can describe plug in as Python adapters, found by name;
 `docs/spec.md` describes the interface and [CONTRIBUTING.md](CONTRIBUTING.md) says how to write one.

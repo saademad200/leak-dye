@@ -14,7 +14,9 @@ $ leakdye cleanup http --config assistant.toml <run id>   # after a crash
 
 [`examples/openwebui.toml`](../../examples/openwebui.toml) is a complete, commented config for Open
 WebUI 0.11. With it, the http adapter sends the same requests as the built-in `openwebui` adapter,
-and on the in-memory Open WebUI in the tests the two record the same events. Start from it.
+and on the in-memory Open WebUI in the tests the two record the same events. On Open WebUI 0.11.3
+and 0.11.4 it gives the same known-answer result as the built-in adapter; the runs are in
+[`evidence/openwebui-http/`](../../evidence/openwebui-http/). Start from it.
 
 Python 3.11 or later is needed, for its TOML reader.
 

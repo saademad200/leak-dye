@@ -1,0 +1,12 @@
+  ✓ The config openwebui.toml is valid; it maps delete:file, delete:folder, replace:edit.
+  ✓ Reached Open WebUI 0.11.3.
+  ✓ Signed in as: leak-dye test
+  ✓ Models: ["leakdye-standin", "arena-model"]
+  ✓ The question step needs {kb}, which a run sets up, so it is first tried in the run.
+  ✓ Nothing is left from earlier runs.
+  ✓ The stand-in's log starts with the first question.
+Paths it can test: delete:file, delete:folder, replace:edit.
+Not tested: access, delete:shared, sync:source.
+Not offered: delete:twice, replace:upload.
+Ready to run.
+exit code: 0

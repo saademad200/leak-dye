@@ -8,7 +8,8 @@
   a test space, add a document, delete or change it, ask a question and clean up, with values
   taken from each reply for later requests. `docs/adapters/http.md` documents every key.
 - `examples/openwebui.toml` describes Open WebUI 0.11. With it, a run sends the same requests as
-  the built-in `openwebui` adapter.
+  the built-in `openwebui` adapter, and the known-answer test gives the same result: 0.11.3 fails
+  folder deletion and 0.11.4 passes (`evidence/openwebui-http/`).
 - `leakdye doctor http` checks the config before anything is sent, then the connection. Where it
   can, it asks one test question and shows what the config read from the reply.
 - `doctor`, `plan`, `run` and `cleanup` take `--config`. A plan records the config's file name and
