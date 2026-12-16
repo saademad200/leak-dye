@@ -29,11 +29,11 @@
   reads none, a credential header outside `[auth]` and an environment variable outside `[auth]` are
   refused when the config loads. Every value read from the environment is replaced by `[token]` in
   every output.
-- Requests go only to the one address, and a redirect to another host is not followed. Over plain
-  `http://`, credentials go only to this machine or a private network, unless you pass
-  `--set allow_plain_http=yes`.
-- Each request has a time limit and each reply a size limit, both set in the config. Going over
-  either is an error, never a pass.
+- Requests go only to the one address, and a redirect to another scheme, host or port is not
+  followed. Over plain `http://`, credentials go only to this machine or a private network, unless
+  you pass `--set allow_plain_http=yes`.
+- Each request has a time limit and each reply a size limit: 60 seconds and 5,000,000 bytes unless
+  the config's `[limits]` changes them. Going over either is an error, never a pass.
 - Cleanup deletes only items whose names carry the run's id.
 
 ### Plugin and Action
