@@ -24,7 +24,7 @@
 ### Running
 
 - `leakdye plan` writes what a run will add, change and ask, changing nothing, and
-  `leakdye run --plan` carries out exactly that plan, once.
+  `leakdye run --plan` carries out that plan, once.
 - `doctor`, `plan` and `run` warn when the address does not look like a test space.
 - On Open WebUI, a run lists the knowledge bases and files before it starts and after cleanup, and
   reports any that went missing.

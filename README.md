@@ -130,11 +130,12 @@ $ leakdye compare <run id> <run id>                                      # two r
 ```
 
 `leakdye plan` lists each test document and its figure, each step with its planned time and every
-question, then `run --plan` carries out exactly that plan. `leakdye run openwebui ...` without a
-plan works too. A run adds test documents, so it asks you to confirm that the target is a test
-space (`--yes` in scripts), and `doctor`, `plan` and `run` warn when the address does not look like
-one. At the end it removes everything named after the run and nothing else; on Open WebUI it then
-checks that every knowledge base and file that was there before is still there.
+question, then `run --plan` carries out that plan, with the same run id and seed. `leakdye run
+openwebui ...` without a plan works too. A run adds test documents, so it asks you to confirm that
+the target is a test space (`--yes` in scripts), and `doctor`, `plan` and `run` warn when the
+address does not look like one. At the end it removes everything named after the run and nothing
+else; on Open WebUI it then checks that every knowledge base and file that was there before is still
+there.
 
 The token is read only from the environment. Any copy of it, even one the server quotes back, is
 replaced by `[token]` in the transcript, the report and the terminal. Other assistants plug in as
