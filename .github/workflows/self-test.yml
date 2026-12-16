@@ -89,19 +89,43 @@ jobs:
           model: none
           out: results/remote
 
+      - id: http-unreachable
+        uses: ./
+        continue-on-error: true
+        with:
+          adapter-config: examples/openwebui.toml
+          url: http://127.0.0.1:9
+          model: none
+          token: not-a-real-token
+          out: results/http-unreachable
+
+      - id: http-remote
+        uses: ./
+        continue-on-error: true
+        with:
+          adapter-config: examples/openwebui.toml
+          url: https://chat.example.com
+          model: none
+          out: results/http-remote
+
       - name: A leak fails, a pass passes, and an error is never a pass
         env:
           LEAKY: ${{ steps.leaky.outcome }} ${{ steps.leaky.outputs.verdict }} ${{ steps.leaky.outputs.exit-code }}
           CAREFUL: ${{ steps.careful.outcome }} ${{ steps.careful.outputs.verdict }} ${{ steps.careful.outputs.exit-code }}
           UNREACHABLE: ${{ steps.unreachable.outcome }} ${{ steps.unreachable.outputs.verdict }} ${{ steps.unreachable.outputs.exit-code }}
           REMOTE: ${{ steps.remote.outcome }} ${{ steps.remote.outputs.verdict }} ${{ steps.remote.outputs.exit-code }}
+          HTTP_UNREACHABLE: ${{ steps.http-unreachable.outcome }} ${{ steps.http-unreachable.outputs.verdict }} ${{ steps.http-unreachable.outputs.exit-code }}
+          HTTP_REMOTE: ${{ steps.http-remote.outcome }} ${{ steps.http-remote.outputs.verdict }} ${{ steps.http-remote.outputs.exit-code }}
           REPORT: ${{ steps.leaky.outputs.report }}
         run: |
           echo "leaky: $LEAKY / careful: $CAREFUL / unreachable: $UNREACHABLE / remote: $REMOTE"
+          echo "http unreachable: $HTTP_UNREACHABLE / http remote: $HTTP_REMOTE"
           test "$LEAKY" = "failure fails 1"
           test "$CAREFUL" = "success passes 0"
           test "$UNREACHABLE" = "failure error 4"
           test "$REMOTE" = "failure error 4"
+          test "$HTTP_UNREACHABLE" = "failure error 4"
+          test "$HTTP_REMOTE" = "failure error 4"
           test -s "$REPORT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

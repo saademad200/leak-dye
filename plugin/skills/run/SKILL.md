@@ -1,6 +1,6 @@
 ---
 name: run
-description: A guided leak-dye run on the person's own assistant (Open WebUI for now). It checks the connection and shows the plan, then runs only after the person confirms the assistant is a test space.
+description: A guided leak-dye run on the person's own assistant, either Open WebUI or any assistant with an HTTP API described in a config file. It checks the connection and shows the plan, then runs only after the person confirms the assistant is a test space.
 argument-hint: "[assistant address]"
 disable-model-invocation: true
 ---
@@ -10,10 +10,14 @@ disable-model-invocation: true
 A run adds test documents to the assistant, deletes or changes them, and removes them at the end.
 Run it only on a test space that the person runs themselves.
 
-1. **Gather** the adapter (`openwebui` is the one available), the address (`$ARGUMENTS`, if given)
-   and the model to ask. Do not ask for the token. It must already be in `$LEAKDYE_TOKEN`, in the
-   environment Claude Code was started from. If `doctor` says it is missing, tell the person to set
-   it to an API key of a test account and restart Claude Code. Never ask them to paste it here.
+1. **Gather** the adapter, the address (`$ARGUMENTS`, if given) and the model to ask. For Open
+   WebUI the adapter is `openwebui`. For any other assistant with an HTTP API it is `http`, with
+   `adapter_config` set to a config file in the project folder that describes the API (see
+   `docs/adapters/http.md` in the leak-dye repository); the config's url is used when no address
+   is given. Do not ask for the token or any other credential. They must already be in the
+   environment Claude Code was started from: `$LEAKDYE_TOKEN`, and any variable the config's
+   `[auth]` reads. If `doctor` says one is missing, tell the person to set it and restart Claude
+   Code. Never ask them to paste it here.
 2. **Set up.** If a tool says the kit is not set up, call `setup`.
 3. **Check.** Call `doctor`. If a line fails, explain it and stop.
 4. **Plan.** Call `plan_run` and show the plan as it came back: the documents, the steps, the

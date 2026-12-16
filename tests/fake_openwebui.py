@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -167,3 +168,31 @@ class FakeOpenWebUI(OpenWebUI):
             "choices": [{"message": {"content": answer}}],
             "sources": [{"metadata": [{"name": n} for n in names]}] if names else [],
         }
+
+
+class ToOpenWebUI:
+    """A transport that hands the http adapter's requests to the in-memory Open WebUI."""
+
+    def __init__(self, fake: FakeOpenWebUI) -> None:
+        self.fake = fake
+        self.headers: list[dict[str, str]] = []
+
+    def __call__(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        body: bytes | None,
+        timeout: float,
+        limit: int,
+    ) -> tuple[int, bytes]:
+        self.headers.append(dict(headers))
+        path = "/" + url.split("://", 1)[1].split("/", 1)[1]
+        kind = headers.get("Content-Type", "")
+        js = json.loads(body) if body and kind == "application/json" else None
+        try:
+            out = self.fake._request(method, path, js, data=None if js else body, content_type=kind)
+        except OpenWebUIError as exc:
+            code = re.search(r"HTTP (\d{3})", str(exc))
+            return int(code.group(1)) if code else 400, str(exc).encode()
+        return 200, json.dumps(out).encode()

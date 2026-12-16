@@ -35,8 +35,17 @@ def _settings(env: Mapping[str, str]) -> list[str]:
     return args
 
 
+def _adapter(env: Mapping[str, str]) -> str:
+    """The adapter: as given, or http when only a config file is given."""
+    return _get(env, "adapter") or ("http" if _get(env, "adapter-config") else "")
+
+
 def _connection(env: Mapping[str, str]) -> list[str]:
-    args = [_get(env, "adapter"), "--url", _get(env, "url")]
+    args = [_adapter(env)]
+    if _get(env, "url"):
+        args += ["--url", _get(env, "url")]
+    if _get(env, "adapter-config"):
+        args += ["--config", _get(env, "adapter-config")]
     if _get(env, "model"):
         args += ["--model", _get(env, "model")]
     if _get(env, "standin-log"):
@@ -67,9 +76,15 @@ def commands(env: Mapping[str, str], out: Path) -> list[list[str]]:
         args = ["demo"] + (["--careful"] if demo == "careful" else [])
         seed = _get(env, "seed")
         return [args + (["--seed", seed] if seed else []) + outputs]
-    if not _get(env, "adapter"):
-        raise InputError("set adapter (such as openwebui), or demo to try the built-in sample")
-    if not _get(env, "url"):
+    adapter, config = _adapter(env), _get(env, "adapter-config")
+    if not adapter:
+        raise InputError(
+            "set adapter (such as openwebui), adapter-config for any HTTP API, or demo to try "
+            "the built-in sample"
+        )
+    if config and adapter != "http":
+        raise InputError("adapter-config is for the http adapter; leave adapter empty")
+    if not _get(env, "url") and not config:
         raise InputError("set url, the assistant's address")
     plan = ["plan", *_connection(env), *_settings(env), "--out", str(out)]
     return [plan, ["run", "--plan", "{plan}", "--yes", *outputs]]
@@ -92,11 +107,17 @@ def main(env: Mapping[str, str] | None = None) -> int:
         return ERROR
     sys.path.insert(0, str(KIT))
     from leakdye import cli
+    from leakdye.adapters.base import AdapterError
+    from leakdye.adapters.httpconfig import load, secret_values
     from leakdye.where import warning
 
-    token = env.get("LEAKDYE_TOKEN", "")
-    if token and env.get("GITHUB_ACTIONS") == "true":
-        print(f"::add-mask::{token}")  # a runner command: the runner hides it, it is not shown
+    config = _get(env, "adapter-config")
+    hidden = [env.get("LEAKDYE_TOKEN", "")]
+    hidden += list(secret_values(config)) if config and not _get(env, "demo") else []
+    if env.get("GITHUB_ACTIONS") == "true":
+        for value in dict.fromkeys(hidden):  # each once, in order
+            if value:  # a runner command: the runner hides the value, it is not shown
+                print(f"::add-mask::{value}")
     out = Path(_get(env, "out") or "leakdye-results")
     out.mkdir(parents=True, exist_ok=True)
     try:
@@ -106,6 +127,13 @@ def main(env: Mapping[str, str] | None = None) -> int:
         _output(env, verdict="error", **{"exit-code": str(ERROR)})
         return ERROR
     url = _get(env, "url")
+    if config and not url and not _get(env, "demo"):
+        try:
+            url = load(config).url or ""
+        except AdapterError as exc:
+            print(f"::error::{exc}")
+            _output(env, verdict="error", **{"exit-code": str(ERROR)})
+            return ERROR
     if url and not _get(env, "demo") and _get(env, "allow-remote").lower() != "true":
         w = warning(url)
         if w:

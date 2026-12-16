@@ -7,12 +7,11 @@ from __future__ import annotations
 import io
 import json
 import re
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import pytest
-from fake_openwebui import FakeOpenWebUI
+from fake_openwebui import FakeOpenWebUI, ToOpenWebUI
 from fake_simple_rag import SimpleRag
 
 import leakdye.cli as cli
@@ -20,7 +19,7 @@ from leakdye.adapters import available
 from leakdye.adapters.base import AdapterError, Target
 from leakdye.adapters.httpapi import HttpAdapter, HttpError, Transport, connect, private_host
 from leakdye.adapters.httpconfig import Request, load
-from leakdye.adapters.openwebui import OpenWebUIAdapter, OpenWebUIError
+from leakdye.adapters.openwebui import OpenWebUIAdapter
 from leakdye.clock import SimClock
 from leakdye.plan import read_plan
 from leakdye.runner import Runner, Settings
@@ -33,34 +32,6 @@ SIMPLE = APP / "tests" / "configs" / "simple.toml"
 TOKEN = "sk-canary-http-5f1e9a7c3b"
 KEY = "key-canary-2b8d4e6f9a1c"
 MODEL = "leakdye-standin"
-
-
-class ToOpenWebUI:
-    """A transport that hands the http adapter's requests to the in-memory Open WebUI."""
-
-    def __init__(self, fake: FakeOpenWebUI) -> None:
-        self.fake = fake
-        self.headers: list[dict[str, str]] = []
-
-    def __call__(
-        self,
-        method: str,
-        url: str,
-        headers: Mapping[str, str],
-        body: bytes | None,
-        timeout: float,
-        limit: int,
-    ) -> tuple[int, bytes]:
-        self.headers.append(dict(headers))
-        path = "/" + url.split("://", 1)[1].split("/", 1)[1]
-        kind = headers.get("Content-Type", "")
-        js = json.loads(body) if body and kind == "application/json" else None
-        try:
-            out = self.fake._request(method, path, js, data=None if js else body, content_type=kind)
-        except OpenWebUIError as exc:
-            code = re.search(r"HTTP (\d{3})", str(exc))
-            return int(code.group(1)) if code else 400, str(exc).encode()
-        return 200, json.dumps(out).encode()
 
 
 @pytest.fixture(autouse=True)

@@ -98,13 +98,21 @@ def kit_command() -> tuple[list[str] | None, dict[str, str], str]:
 # -- output ---------------------------------------------------------------------------------------
 
 
+# Environment variables a config file's [auth] reads, found by `config_file`. Their values are
+# hidden like the token. (A pattern match, not a TOML reader: this server runs on Python 3.8.)
+_config_secrets: set[str] = set()
+_ENV_NAME = re.compile(r"\{env\.([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
 def scrub(text: str) -> str:
-    token = os.environ.get(TOKEN_VAR, "")
-    if not token:
-        return text
-    if len(token) >= 8:
-        return text.replace(token, HIDDEN)
-    return re.sub(r"(?<![\w-])" + re.escape(token) + r"(?![\w-])", HIDDEN, text)
+    names = [TOKEN_VAR, *sorted(_config_secrets)]
+    values = {os.environ.get(n, "") for n in names}
+    for value in sorted((v for v in values if v), key=len, reverse=True):
+        if len(value) >= 8:
+            text = text.replace(value, HIDDEN)
+        else:
+            text = re.sub(r"(?<![\w-])" + re.escape(value) + r"(?![\w-])", HIDDEN, text)
+    return text
 
 
 def send(message: dict[str, Any]) -> None:
@@ -169,17 +177,39 @@ def out_dir(value: str | None) -> Path:
     return path if path.is_absolute() else project_dir() / path
 
 
+def config_file(value: str) -> Path:
+    """A config file inside the project folder, never outside it."""
+    root = project_dir().resolve()
+    path = Path(value)
+    path = (path if path.is_absolute() else root / path).resolve()
+    try:
+        path.relative_to(root)
+    except ValueError:
+        raise ToolError("adapter_config must be a file inside the project folder") from None
+    if not path.is_file():
+        raise ToolError(f"There is no config file at {value}.")
+    _config_secrets.update(_ENV_NAME.findall(path.read_text(encoding="utf-8", errors="replace")))
+    return path
+
+
 def connection(a: dict[str, Any]) -> list[str]:
-    adapter = str(a.get("adapter") or "openwebui")
+    config = str(a.get("adapter_config") or "")
+    adapter = str(a.get("adapter") or ("http" if config else "openwebui"))
     if adapter == "byhand":
         raise ToolError(
             "By-hand runs ask you to confirm each step in a terminal, so they cannot run here. "
             "Use /leak-dye:byhand for the command to run in your own terminal."
         )
+    if config and adapter != "http":
+        raise ToolError("adapter_config is for the http adapter; leave adapter out or set http")
     url = str(a.get("url") or "")
-    if not url:
+    if not url and not config:
         raise ToolError("url is required: the assistant's address, such as http://127.0.0.1:3000")
-    args = [adapter, "--url", url]
+    args = [adapter]
+    if url:
+        args += ["--url", url]
+    if config:
+        args += ["--config", str(config_file(config))]
     if a.get("model"):
         args += ["--model", str(a["model"])]
     if a.get("standin_log"):
@@ -336,7 +366,16 @@ def tool_cleanup(a: dict[str, Any], rid: Any) -> dict[str, Any]:
 
 STR = {"type": "string"}
 CONNECTION = {
-    "adapter": {"type": "string", "description": "The assistant's adapter.", "enum": ["openwebui"]},
+    "adapter": {
+        "type": "string",
+        "description": "The assistant's adapter: openwebui, or http with adapter_config.",
+        "enum": ["openwebui", "http"],
+    },
+    "adapter_config": {
+        "type": "string",
+        "description": "For the http adapter: a config file in the project folder that describes "
+        "the assistant's HTTP API. Its url is used when url is left out.",
+    },
     "url": {
         "type": "string",
         "description": "The assistant's address, such as http://127.0.0.1:3000.",
@@ -412,9 +451,10 @@ TOOLS = [
     ),
     _tool(
         "doctor",
-        "Check the connection to an assistant before a run. Reads only; changes nothing.",
+        "Check the connection to an assistant before a run. Adds no documents. With the http "
+        "adapter it may ask one test question, to show what the config reads from a reply.",
         CONNECTION,
-        ["url"],
+        [],
         True,
         False,
         True,
@@ -431,7 +471,7 @@ TOOLS = [
             "repeats": {"type": "integer", "description": "Asks per question per round (3)."},
             "deadline": {"type": "number", "description": "Seconds to keep asking (120)."},
         },
-        ["url"],
+        [],
         True,
         False,
         True,
@@ -502,7 +542,7 @@ TOOLS = [
         "cleanup",
         "Delete what an interrupted run left in the assistant: only items named after that run.",
         {**CONNECTION, "run_id": {"type": "string", "description": "The run's 8-character id."}},
-        ["url", "run_id"],
+        ["run_id"],
         False,
         True,
         True,

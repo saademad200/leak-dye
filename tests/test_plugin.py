@@ -145,3 +145,45 @@ def test_the_server_hides_the_token_whatever_the_kit_prints(tmp_path: Path) -> N
         assert "header Bearer [token]" in text and TOKEN not in text
     finally:
         s.close()
+
+
+def test_an_http_config_must_be_inside_the_project(server: Server, tmp_path: Path) -> None:
+    outside = tmp_path.parent / "outside.toml"
+    outside.write_text("[assistant]\n")
+    for path in (str(outside), "../outside.toml", "/etc/hostname"):
+        error, text = server.call("doctor", adapter_config=path)
+        assert error and "inside the project folder" in text, path
+    error, text = server.call("doctor", adapter="openwebui", adapter_config="c.toml")
+    assert error and "for the http adapter" in text
+    error, text = server.call("doctor")
+    assert error and "url is required" in text
+
+
+def test_an_http_config_reaches_the_kit(tmp_path: Path) -> None:
+    config = (APP / "examples/openwebui.toml").read_text(encoding="utf-8")
+    (tmp_path / "assistant.toml").write_text(
+        config.replace("http://127.0.0.1:8080", "http://127.0.0.1:9"), encoding="utf-8"
+    )
+    s = Server(tmp_path, LEAKDYE_TOKEN=TOKEN)
+    try:
+        error, text = s.call("doctor", adapter_config="assistant.toml", model="leakdye-standin")
+    finally:
+        s.close()
+    # The kit read the config: it named the assistant and tried the config's address.
+    assert error and "could not reach Open WebUI at http://127.0.0.1:9" in text
+
+
+def test_the_server_hides_what_a_config_reads_from_the_environment(tmp_path: Path) -> None:
+    fake_kit = tmp_path / "kit"
+    (fake_kit / "leakdye").mkdir(parents=True)
+    (fake_kit / "leakdye/__init__.py").write_text("")
+    (fake_kit / "leakdye/__main__.py").write_text(
+        "import os\nprint('key was', os.environ['MY_RAG_KEY'])\n"
+    )
+    (tmp_path / "c.toml").write_text('[auth]\nheaders = { X-Key = "{env.MY_RAG_KEY}" }\n')
+    s = Server(tmp_path, kit=fake_kit, MY_RAG_KEY="rag-key-canary-0d93e1")
+    try:
+        _, text = s.call("doctor", adapter_config="c.toml")
+        assert "key was [token]" in text and "rag-key-canary-0d93e1" not in text
+    finally:
+        s.close()

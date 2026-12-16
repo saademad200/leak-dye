@@ -7,10 +7,13 @@ branding:
 
 inputs:
   adapter:
-    description: The assistant's adapter, such as openwebui. Leave it empty when you set demo.
+    description: The assistant's adapter, such as openwebui. Leave it empty when you set demo or adapter-config.
+    default: ""
+  adapter-config:
+    description: A config file in your repository that describes the assistant's HTTP API, for the http adapter (see docs/adapters/http.md). Credentials it reads come from the step's env, such as env.MY_KEY set from a secret, and are masked in the log.
     default: ""
   url:
-    description: The assistant's address. It must look like a test space (this machine, a private network or a test host name) unless allow-remote is true.
+    description: The assistant's address. It must look like a test space (this machine, a private network or a test host name) unless allow-remote is true. With adapter-config, leave it empty to use the config's url.
     default: ""
   model:
     description: The model to ask, where the assistant has several.
@@ -77,6 +80,7 @@ runs:
       env:
         LEAKDYE_TOKEN: ${{ inputs.token }}
         INPUT_ADAPTER: ${{ inputs.adapter }}
+        INPUT_ADAPTER_CONFIG: ${{ inputs.adapter-config }}
         INPUT_URL: ${{ inputs.url }}
         INPUT_MODEL: ${{ inputs.model }}
         INPUT_OPTIONS: ${{ inputs.options }}

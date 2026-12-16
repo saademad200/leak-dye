@@ -5,8 +5,9 @@ delete or replace it. It adds test documents that hold invented figures, deletes
 the way a person would, and checks every answer by plain text matching. No model judges the
 answers, and it never reads your real documents.
 
-This plugin runs it from Claude Code: the built-in demo, a guided run on your own assistant (Open
-WebUI for now), and help reading the results.
+This plugin runs it from Claude Code: the built-in demo, a guided run on your own assistant, and
+help reading the results. Your assistant can be Open WebUI, or any assistant with an HTTP API that
+you describe in a config file.
 
 ## Install
 
@@ -30,9 +31,10 @@ Linux.
 
 Reports, transcripts and results go to `leakdye-runs/` in the project folder.
 
-For your own assistant, start Claude Code with `LEAKDYE_TOKEN` set to an API key of a test account.
-The token is read only from the environment. No tool takes it as an argument, and any copy of it in
-a result is replaced by `[token]`.
+For your own assistant, start Claude Code with `LEAKDYE_TOKEN` set to an API key of a test account,
+and with any other variable your config's `[auth]` reads. Credentials are read only from the
+environment. No tool takes one as an argument, and any copy of one in a result is replaced by
+`[token]`. A config file must be inside the project folder.
 
 ## Tools
 
@@ -40,7 +42,7 @@ a result is replaced by `[token]`.
 |---|---|---|
 | `setup` | the plugin's data folder | Installs the pinned kit; run it again after the plugin updates |
 | `demo` | writes files | Runs the built-in sample |
-| `doctor` | nothing | Checks the connection to an assistant |
+| `doctor` | no documents | Checks the connection to an assistant; with a config, it may ask one test question |
 | `plan_run` | nothing | Lists the documents a run would add, each step and every question |
 | `run` | the assistant | Carries out a plan, then removes everything it added and checks nothing else is gone |
 | `show` | nothing | Every question and answer of a saved run |
