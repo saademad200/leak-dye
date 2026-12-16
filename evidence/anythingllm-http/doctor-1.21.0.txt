@@ -1,0 +1,10 @@
+  ✓ The config anythingllm-twice.toml is valid; it maps delete:twice.
+  ✓ Reached AnythingLLM 1.21.0.
+  ✓ API key accepted: true
+  ✓ The question step needs {slug}, which a run sets up, so it is first tried in the run.
+  ✓ Nothing is left from earlier runs.
+  ✓ The stand-in's log starts with the first question.
+Paths it can test: delete:twice.
+Not tested: access, delete:file, delete:folder, delete:shared, replace:edit, replace:upload, sync:source.
+Ready to run.
+exit code: 0

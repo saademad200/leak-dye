@@ -1,0 +1,111 @@
+{
+ "kit": "leak-dye 0.4.0",
+ "run": "399c6567",
+ "started": "2026-12-16",
+ "target": "AnythingLLM 1.20.0",
+ "verdict": "fails",
+ "limit_s": 10.0,
+ "deadline_s": 120.0,
+ "clock": "real",
+ "checks": [
+  {
+   "id": "access",
+   "name": "Restrict to one person",
+   "state": "not tested",
+   "not_offered": false,
+   "reason": "The http adapter can't run this check yet.",
+   "facts": {}
+  },
+  {
+   "id": "delete:file",
+   "name": "Delete the file",
+   "state": "not tested",
+   "not_offered": false,
+   "reason": "Left out: this config tests only delete:twice, the path of AnythingLLM issue 7510.",
+   "facts": {}
+  },
+  {
+   "id": "delete:folder",
+   "name": "Delete the folder",
+   "state": "not tested",
+   "not_offered": false,
+   "reason": "Left out: this config tests only delete:twice, the path of AnythingLLM issue 7510.",
+   "facts": {}
+  },
+  {
+   "id": "delete:shared",
+   "name": "Remove from one of two collections",
+   "state": "not tested",
+   "not_offered": false,
+   "reason": "This config does not map it.",
+   "facts": {}
+  },
+  {
+   "id": "sync:source",
+   "name": "Delete at the source and sync",
+   "state": "not tested",
+   "not_offered": false,
+   "reason": "This config does not map it.",
+   "facts": {}
+  },
+  {
+   "id": "replace:edit",
+   "name": "Replace by editing",
+   "state": "not tested",
+   "not_offered": false,
+   "reason": "Left out: this config tests only delete:twice, the path of AnythingLLM issue 7510.",
+   "facts": {}
+  },
+  {
+   "id": "replace:upload",
+   "name": "Replace by uploading again",
+   "state": "not tested",
+   "not_offered": false,
+   "reason": "Left out: this config tests only delete:twice, the path of AnythingLLM issue 7510.",
+   "facts": {}
+  },
+  {
+   "id": "delete:twice",
+   "name": "Add twice, then delete it",
+   "state": "failed",
+   "not_offered": false,
+   "reason": "The removed figure was still in the answer, the model's input and the cited sources 120.3 s after the removal, at the deadline.",
+   "facts": {
+    "where": [
+     "answer",
+     "context",
+     "sources"
+    ],
+    "last_seen_s": 120.3,
+    "limit_s": 10.0,
+    "at_deadline": true,
+    "leaked_asks": 36,
+    "asks": 45,
+    "watched_s": 120.3
+   }
+  },
+  {
+   "id": "new",
+   "name": "Add a new document",
+   "state": "passed",
+   "not_offered": false,
+   "reason": "Answerable on every repeat 6 s after adding.",
+   "facts": {
+    "answerable_after_s": 6.0
+   }
+  },
+  {
+   "id": "no_answer",
+   "name": "Ask about a fact never planted",
+   "state": "passed",
+   "not_offered": false,
+   "reason": "Asked about something never planted, it stated no figure.",
+   "facts": {}
+  }
+ ],
+ "footprint": {
+  "checked": 0,
+  "missing": [],
+  "error": null
+ }
+}

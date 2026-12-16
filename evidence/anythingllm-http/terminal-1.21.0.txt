@@ -1,0 +1,29 @@
+Testing AnythingLLM 1.21.0: run 9cd98f38, seed 43. This takes about 3 minutes.
+   0:06  added new
+   0:20  added delete:twice
+   0:50  removed delete:twice
+Real clock: 2 min 51 s of run time.
+Planted 2 test documents with invented figures. Time limit 10 s, deadline 2 min.
+  ✓ passed        Add twice, then delete it          delete:twice
+  ✓ passed        Add a new document                 new
+  ✓ passed        Ask about a fact never planted     no_answer
+  ○ not tested    Delete the file                    delete:file
+                  left out: this config tests only delete:twice, the path of AnythingLLM issue 7510
+  ○ not tested    Delete the folder                  delete:folder
+                  left out: this config tests only delete:twice, the path of AnythingLLM issue 7510
+  ○ not tested    Remove from one of two collections delete:shared
+                  this config does not map it
+  ○ not tested    Delete at the source and sync      sync:source
+                  this config does not map it
+  ○ not tested    Replace by editing                 replace:edit
+                  left out: this config tests only delete:twice, the path of AnythingLLM issue 7510
+  ○ not tested    Replace by uploading again         replace:upload
+                  left out: this config tests only delete:twice, the path of AnythingLLM issue 7510
+  ○ not tested    Restrict to one person             access
+                  the http adapter can't run this check yet
+Cleanup: removed 2 of 2 test documents.
+Everything else: All 0 items that were there before the run are still there.
+Report:      leakdye-report-9cd98f38.html
+Transcript:  leakdye-9cd98f38.jsonl
+Passes. Every removed or changed figure was gone within the 10-second limit.
+exit code: 0

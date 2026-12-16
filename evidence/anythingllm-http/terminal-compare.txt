@@ -1,0 +1,14 @@
+                                      1.20.0          1.21.0          change
+  Add twice, then delete it           Failed          Passed          Fixed
+  Delete the file                     Not tested      Not tested      Not tested in both
+  Delete the folder                   Not tested      Not tested      Not tested in both
+  Remove from one of two collections  Not tested      Not tested      Not tested in both
+  Replace by editing                  Not tested      Not tested      Not tested in both
+  Replace by uploading again          Not tested      Not tested      Not tested in both
+  Delete at the source and sync       Not tested      Not tested      Not tested in both
+  Add a new document                  Passed          Passed          Same
+  Ask about a fact never planted      Passed          Passed          Same
+  Restrict to one person              Not tested      Not tested      Not tested in both
+Compare page: leakdye-compare-399c6567-9cd98f38.html
+Fixed. Deleting a document added twice works in 1.21.0. Nothing tested got worse.
+exit code: 0
