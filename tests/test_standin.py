@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import base64
 import json
 import socket
+import struct
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -109,6 +112,44 @@ def test_server_speaks_the_interface_and_records(tmp_path: Path) -> None:
         server.shutdown()
     kinds = [json.loads(line)["kind"] for line in log.read_text().splitlines()]
     assert kinds == ["embeddings", "chat", "chat"]
+
+
+def test_embeddings_come_as_base64_when_asked(tmp_path: Path) -> None:
+    """The openai SDKs ask for base64 by default and decode it; a list of numbers read as base64
+    decodes to zeros, so an assistant built on them would store zero vectors."""
+    port = _free_port()
+    server = serve(port, tmp_path / "standin.jsonl")
+    base = f"http://127.0.0.1:{port}/v1/embeddings"
+
+    def post(body: dict[str, object]) -> tuple[int, dict[str, Any]]:
+        req = urllib.request.Request(
+            base, json.dumps(body).encode(), {"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.load(r)
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.load(exc)
+
+    try:
+        texts = ["The Brakkvik allowance is 4,172 units per year.", "c"]
+        _, plain = post({"input": texts})
+        _, default = post({"input": texts, "encoding_format": None})
+        _, floats = post({"input": texts, "encoding_format": "float"})
+        _, packed = post({"input": texts, "encoding_format": "base64"})
+        status, refused = post({"input": texts, "encoding_format": "int8"})
+    finally:
+        server.shutdown()
+    for got in (plain, default, floats):
+        assert [d["embedding"] for d in got["data"]] == [embed(t) for t in texts]
+    for item, text in zip(packed["data"], texts, strict=True):
+        raw = base64.b64decode(item["embedding"])
+        decoded = struct.unpack(f"<{len(raw) // 4}f", raw)
+        assert len(decoded) == len(embed(text))
+        assert all(abs(a - b) < 1e-6 for a, b in zip(decoded, embed(text), strict=True))
+        assert any(decoded)
+    assert status == 400 and refused["error"]["param"] == "encoding_format"
+    assert refused["error"]["type"] == "invalid_request_error"
 
 
 def test_never_answers_about_one_name_from_a_sentence_about_another() -> None:

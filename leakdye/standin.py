@@ -10,7 +10,9 @@ document handling with no model download and no API key. Two properties make it 
   up.
 
 Embeddings are hashed bag-of-words vectors: deterministic, and good enough for retrieval over
-planted documents built around rare invented names. This is not a language model and judges nothing.
+planted documents built around rare invented names. They come as lists of numbers, or as base64 when
+a request asks for `encoding_format: "base64"`, which the openai SDKs do by default. This is not a
+language model and judges nothing.
 
 It listens on the loopback interface only.
 """
@@ -18,11 +20,13 @@ It listens on the loopback interface only.
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import hashlib
 import json
 import math
 import re
+import struct
 import threading
 import time
 from collections.abc import Iterable
@@ -52,6 +56,17 @@ def embed(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
         vec[idx] += 1.0 if h[4] & 1 else -1.0
     norm = math.sqrt(sum(v * v for v in vec)) or 1.0
     return [v / norm for v in vec]
+
+
+ENCODINGS = ("float", "base64")
+
+
+def encode_embedding(vec: list[float], encoding_format: str) -> list[float] | str:
+    """`vec` as the embeddings interface sends it: a list of numbers for "float", or for "base64"
+    the vector's little-endian 32-bit floats, base64-encoded."""
+    if encoding_format == "base64":
+        return base64.b64encode(struct.pack(f"<{len(vec)}f", *vec)).decode("ascii")
+    return vec
 
 
 def _text_of(content: Any) -> str:
@@ -233,10 +248,25 @@ def make_handler(recorder: Recorder) -> type[BaseHTTPRequestHandler]:
                 return
             route = self._route()
             if route == "/embeddings":
+                fmt = body.get("encoding_format")
+                fmt = "float" if fmt is None else fmt
+                if fmt not in ENCODINGS:
+                    error = {
+                        "message": f"{fmt!r} is not one of ['float', 'base64'] - 'encoding_format'",
+                        "type": "invalid_request_error",
+                        "param": "encoding_format",
+                        "code": None,
+                    }
+                    self._send_json(400, {"error": error})
+                    return
                 raw = body.get("input", "")
                 inputs = [raw] if isinstance(raw, str) else [str(x) for x in raw]
                 data = [
-                    {"object": "embedding", "index": i, "embedding": embed(t)}
+                    {
+                        "object": "embedding",
+                        "index": i,
+                        "embedding": encode_embedding(embed(t), fmt),
+                    }
                     for i, t in enumerate(inputs)
                 ]
                 recorder.add("embeddings", {"inputs": inputs})
