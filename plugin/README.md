@@ -16,7 +16,7 @@ WebUI for now), and help reading the results.
 ```
 
 The plugin needs Python 3.8 or later as `python3`, and [uv](https://docs.astral.sh/uv/) to install
-the kit, which itself needs Python 3.10 or later. On first use, the `setup` tool installs the kit
+the kit, which itself needs Python 3.11 or later. On first use, the `setup` tool installs the kit
 into the plugin's own data folder, pinned to one commit by the lock file in `kit/`. It is tested on
 Linux.
 

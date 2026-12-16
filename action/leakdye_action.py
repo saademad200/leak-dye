@@ -86,8 +86,8 @@ def _output(env: Mapping[str, str], **values: str) -> None:
 
 def main(env: Mapping[str, str] | None = None) -> int:
     env = os.environ if env is None else env
-    if sys.version_info < (3, 10):  # noqa: UP036 (the runner's python3 may be older)
-        print("::error::leak-dye needs Python 3.10 or later; add actions/setup-python first.")
+    if sys.version_info < (3, 11):  # noqa: UP036 (the runner's python3 may be older)
+        print("::error::leak-dye needs Python 3.11 or later; add actions/setup-python first.")
         _output(env, verdict="error", **{"exit-code": str(ERROR)})
         return ERROR
     sys.path.insert(0, str(KIT))

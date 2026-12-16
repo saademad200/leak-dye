@@ -15,7 +15,7 @@ $ uv run ruff format --check .
 $ uv run mypy leakdye tests action plugin/mcp/server.py
 ```
 
-All four should pass before a change is merged; the self-test workflow runs them on Python 3.10
+All four should pass before a change is merged; the self-test workflow runs them on Python 3.11
 and 3.13, then tests the GitHub Action on the built-in samples. Tests use no outside network: the
 servers they need, such as a fake Open WebUI and the stand-in model, run on 127.0.0.1.
 
@@ -59,7 +59,7 @@ you can look at all of them after a change.
 The Claude Code plugin is in `plugin/`. Its MCP server, `plugin/mcp/server.py`, uses only the
 standard library and must keep running on Python 3.8. To try the plugin with your changes to the
 kit, point it at your clone instead of the pinned commit, then load it from the folder. The server
-then starts the kit with its own `python3`, so that one needs to be 3.10 or later:
+then starts the kit with its own `python3`, so that one needs to be 3.11 or later:
 
 ```console
 $ export LEAKDYE_PLUGIN_KIT=$PWD

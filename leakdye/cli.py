@@ -22,6 +22,8 @@ from . import __version__, standin
 from .adapters import available
 from .adapters import load as load_adapter
 from .adapters.base import Adapter, AdapterError, Capabilities, Target
+from .adapters.httpconfig import load as load_config
+from .adapters.httpconfig import secret_values
 from .clock import RealClock, SimClock
 from .compare import CHANGE, render_compare
 from .compare import headline as compare_headline
@@ -72,6 +74,10 @@ On your own assistant (Open WebUI first), with a token in $LEAKDYE_TOKEN:
   leakdye plan openwebui --url <address> --model <model>     what a run would do; changes nothing
   leakdye run --plan <plan file>                             carry out that plan, about 5 minutes
   leakdye compare <run id> <run id>                          two runs side by side
+
+Any other assistant with an HTTP API, described in a config file:
+  leakdye doctor http --config <file>      check the config and the connection
+  leakdye plan http --config <file>        then run --plan, as above
 
 All commands:  leakdye --help
 """
@@ -312,6 +318,7 @@ def _target(args: argparse.Namespace) -> Target:
         token=os.environ.get(TOKEN_VAR) or None,
         standin_log=args.standin_log,
         options=options,
+        config=args.config,
     )
 
 
@@ -331,13 +338,17 @@ def _about(caps: Capabilities, out: TextIO) -> None:
 
 def _connection(args: argparse.Namespace) -> dict[str, Any]:
     """Where a plan points: everything needed to reach the assistant except the token."""
-    return {
+    found: dict[str, Any] = {
         "adapter": args.adapter,
         "url": args.url,
         "model": args.model,
         "standin_log": args.standin_log,
         "set": list(args.set or []),
     }
+    if args.config:
+        found["config"] = args.config
+        found["config_sha256"] = load_config(args.config).sha256
+    return found
 
 
 def _settings(args: argparse.Namespace, run_id: str, seed: int, confirmed: str = "") -> Settings:
@@ -372,7 +383,8 @@ def _use_plan(args: argparse.Namespace) -> dict[str, Any] | None:
             raise ValueError("name the adapter, such as `leakdye run openwebui`, or give --plan")
         return None
     plan = read_plan(Path(args.plan))
-    for key, flag in (("adapter", "adapter"), ("url", "--url"), ("model", "--model")):
+    pairs = (("adapter", "adapter"), ("url", "--url"), ("model", "--model"), ("config", "--config"))
+    for key, flag in pairs:
         given = getattr(args, key)
         if given is not None and given != plan.get(key):
             raise ValueError(f"{flag} {given!r} is not the plan's {plan.get(key)!r}")
@@ -385,6 +397,9 @@ def _use_plan(args: argparse.Namespace) -> dict[str, Any] | None:
         if given is not None and given != plan.get(plan_key):
             raise ValueError(f"{flag} {given} is not the plan's {plan.get(plan_key)}")
     args.adapter, args.url, args.model = plan["adapter"], plan.get("url"), plan.get("model")
+    args.config = plan.get("config")
+    if args.config and load_config(args.config).sha256 != plan.get("config_sha256"):
+        raise ValueError(f"{args.config} has changed since the plan was made; make a new plan")
     args.standin_log = args.standin_log or plan.get("standin_log")
     args.set = list(plan.get("set") or []) + list(args.set or [])
     args.seed, args.repeats, args.deadline = plan["seed"], plan["repeats"], plan["deadline_s"]
@@ -466,7 +481,7 @@ def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
         out.flush()
 
     clock_ = RealClock()
-    with Transcript(transcript_path, secrets=_secrets()) as transcript:
+    with Transcript(transcript_path, secrets=_secrets(args)) as transcript:
         runner = Runner(adapter, clock_, transcript, settings, on_event=progress)
         try:
             runner.run()
@@ -480,6 +495,7 @@ def cmd_run(args: argparse.Namespace, out: TextIO) -> int:
     if (view.cleanup or {}).get("left") or (view.cleanup or {}).get("error"):
         again = ["leakdye", "cleanup", args.adapter, run_id]
         again += ["--url", args.url] if args.url else []
+        again += ["--config", args.config] if args.config else []
         for kv in args.set or []:
             again += ["--set", kv]
         more.append((shlex.join(again), "remove what this run left behind"))
@@ -651,6 +667,11 @@ def build_parser() -> argparse.ArgumentParser:
             metavar="KEY=VALUE",
             help="an adapter setting, such as timeout=120 (repeatable)",
         )
+        p.add_argument(
+            "--config",
+            metavar="FILE",
+            help="the http adapter's config file, which describes the assistant's API",
+        )
 
     def run_settings(p: argparse.ArgumentParser) -> None:
         p.add_argument("--seed", type=int, help="the same seed plants the same facts")
@@ -692,7 +713,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_settings(pl)
     pl.add_argument("--out", default=".", help="folder for the plan file")
 
-    doc = sub.add_parser("doctor", help="check the connection before a run (changes nothing)")
+    doc = sub.add_parser("doctor", help="check the connection before a run (adds no documents)")
     connection(doc)
 
     cl = sub.add_parser("cleanup", help="remove what a run left behind, by its run id")
@@ -734,9 +755,26 @@ COMMANDS = {
 }
 
 
-def _secrets() -> tuple[str, ...]:
-    token = os.environ.get(TOKEN_VAR) or ""
-    return (token,) if token else ()
+def _config_file(args: argparse.Namespace) -> str | None:
+    """The config a command will use: --config, or the one its --plan names."""
+    if getattr(args, "config", None):
+        return str(args.config)
+    plan = getattr(args, "plan", None)
+    if plan:
+        try:
+            return read_plan(Path(plan)).get("config")
+        except (OSError, ValueError):
+            return None
+    return None
+
+
+def _secrets(args: argparse.Namespace | None = None) -> tuple[str, ...]:
+    """Every value to hide in output: the token, and what a config's [auth] reads."""
+    found = [os.environ.get(TOKEN_VAR) or ""]
+    config = _config_file(args) if args is not None else None
+    if config:
+        found += secret_values(config)
+    return tuple(sorted({s for s in found if s}, key=len, reverse=True))
 
 
 class _Scrubbed:
@@ -756,15 +794,21 @@ class _Scrubbed:
 def main(argv: list[str] | None = None, out: TextIO | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     out = out or sys.stdout
-    hidden = _secrets()
-    if hidden:
-        out = cast(TextIO, _Scrubbed(out, hidden))
     if not argv:
         out.write(HELP)
         return 0
     if argv[0] == "standin":
         return standin.main(argv[1:])
     args = build_parser().parse_args(argv)
+    hidden = _secrets(args)
+    if hidden:
+        out = cast(TextIO, _Scrubbed(out, hidden))
+    if getattr(args, "config", None) and not args.url and not getattr(args, "plan", None):
+        try:
+            args.url = load_config(args.config).url
+        except AdapterError as exc:
+            sys.stderr.write(f"leakdye: {scrub(str(exc), hidden)}\n")
+            return ERROR
     command = COMMANDS.get(str(args.command))
     if command is None:
         out.write(HELP)

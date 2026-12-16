@@ -18,7 +18,7 @@ inputs.](docs/img/demo.gif)
 
 ## Install
 
-Needs Python 3.10 or later (tested on 3.12) and nothing else; the kit has no dependencies.
+Needs Python 3.11 or later (tested on 3.12) and nothing else; the kit has no dependencies.
 
 ```console
 $ pipx install git+https://github.com/saademad200/leak-dye
@@ -201,7 +201,8 @@ before it runs. `/leak-dye:byhand` gives the command for a by-hand run. The plug
 ## In CI: the GitHub Action
 
 This repository is also a GitHub Action. It runs the kit from its own checkout on the runner's
-Python (3.10 or later), so nothing is installed. For a real assistant it writes the plan to the log, then carries it out:
+Python (3.11 or later), so nothing is installed. For a real assistant it writes the plan to the
+log, then carries it out:
 
 ```yaml
 - uses: saademad200/leak-dye@<commit sha>   # v0.2.0

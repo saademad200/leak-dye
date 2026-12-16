@@ -281,6 +281,8 @@ class Runner:
         number = 0
         # Taken before anything is added, to check afterwards that the run removed only its own.
         before, before_error = self._inventory()
+        # An adapter described by a config file names it by file name and hash, never its text.
+        config = getattr(self.adapter, "config_ref", None)
         self._write(
             "run",
             format=FORMAT,
@@ -298,6 +300,7 @@ class Runner:
             sources=caps.sources,
             conversations=caps.conversations,
             **({"confirmed": s.confirmed} if s.confirmed else {}),
+            **({"adapter_config": config} if config else {}),
         )
         checks, skips = self.plan(caps)
         for check, (reason, offered) in skips.items():

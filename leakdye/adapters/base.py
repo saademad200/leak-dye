@@ -86,6 +86,7 @@ class Target:
     token: str | None = field(default=None, repr=False)
     standin_log: str | None = None  # the stand-in model server's log, if the assistant uses it
     options: dict[str, str] = field(default_factory=dict)  # adapter-specific `--set key=value`
+    config: str | None = None  # a config file, for adapters described by one (`http`)
 
 
 # An adapter package exposes one of these under the `leakdye.adapters` entry-point group.
