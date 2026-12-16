@@ -2,7 +2,7 @@
 # plugin's data folder with `uv sync --locked`. A release moves the pin to that release's commit.
 [project]
 name = "leak-dye-plugin-kit"
-version = "0.2.0"
+version = "0.3.0"
 description = "leak-dye, pinned for the Claude Code plugin"
 requires-python = ">=3.11"
 dependencies = ["leak-dye"]
@@ -11,4 +11,4 @@ dependencies = ["leak-dye"]
 package = false
 
 [tool.uv.sources]
-leak-dye = { git = "https://github.com/saademad200/leak-dye", rev = "b3cd285b91ed9fceb3b4e1dbcef24fe34d6db02d" }
+leak-dye = { git = "https://github.com/saademad200/leak-dye", rev = "b2beb4d8ccde5c5fc405d64befab90ec5d5bddec" }
