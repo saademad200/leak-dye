@@ -1,0 +1,76 @@
+# The test fake in tests/fake_workspace_rag.py: files are stored once, in folders, and attached
+# to workspaces. Deleting a folder or a stored file is a DELETE request with a JSON body, and
+# delete:twice attaches the same stored file a second time rather than uploading it again.
+
+[assistant]
+name = "Workspace RAG"
+url = "http://127.0.0.1:8766"
+version = { get = "/version", value = "$.version" }
+
+[auth]
+headers = { Authorization = "Bearer {env.LEAKDYE_TOKEN}" }
+
+[paths]
+not_offered = { "replace:edit" = "Workspace RAG files cannot be edited.", "replace:upload" = "Workspace RAG has no upload that replaces a file." }
+
+[[space]]
+post = "/spaces"
+json = { name = "{space}" }
+capture = { slug = "$.space.slug" }
+
+[[place]]
+post = "/folders"
+json = { name = "{place}" }
+
+# Store the file in its folder, then attach it to the workspace.
+[[add]]
+post = "/files"
+json = { folder = "{place}", name = "{doc.filename}", text = "{doc.text}" }
+capture = { path = "$.file.path" }
+
+[[add]]
+post = "/spaces/{slug}/attach"
+json = { path = "{path}" }
+
+# delete:twice: the same stored file, attached a second time.
+[[add_again]]
+post = "/spaces/{slug}/attach"
+json = { path = "{path}" }
+
+[[remove.file]]
+post = "/spaces/{slug}/detach"
+json = { path = "{path}" }
+
+[[remove.folder]]
+delete = "/folders"
+json = { name = "{place}" }
+
+[[remove.twice]]
+post = "/spaces/{slug}/detach"
+json = { path = "{path}" }
+
+[ask]
+post = "/spaces/{slug}/ask"
+json = { question = "{question}" }
+answer = "$.text"
+sources = "$.sources[*].title"
+conversation = "none"
+
+[[cleanup]]
+list = { get = "/spaces", items = "$.spaces" }
+match = { name = "$.name", equals = "{space}" }
+delete = "/spaces/{item.slug}"
+
+[[cleanup]]
+list = { get = "/files", items = "$.files" }
+match = { name = "$.name", starts_with = "{space}-" }
+delete = { delete = "/files", json = { paths = ["{item.path}"] } }
+
+[[cleanup]]
+list = { get = "/folders", items = "$.folders" }
+match = { name = "$.name", starts_with = "{space}-" }
+delete = { delete = "/folders", json = { name = "{item.name}" } }
+
+[[inventory]]
+list = { get = "/files", items = "$.files" }
+id = "file {item.path}"

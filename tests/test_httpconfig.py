@@ -10,6 +10,7 @@ import pytest
 
 from leakdye.adapters.httpconfig import (
     DEFAULT_MAX_BYTES,
+    DEFAULT_MAX_REQUEST_BYTES,
     DEFAULT_TIMEOUT_S,
     ConfigError,
     MissingVariable,
@@ -66,6 +67,7 @@ def test_the_base_config_loads_with_safe_defaults(tmp_path: Path) -> None:
     assert set(c.remove) == {"file"} and not c.change
     assert c.env_names == ["TINY_TOKEN"]
     assert c.timeout_s == DEFAULT_TIMEOUT_S and c.max_response_bytes == DEFAULT_MAX_BYTES
+    assert c.max_request_bytes == DEFAULT_MAX_REQUEST_BYTES
     assert c.ask.conversation == "history" and c.ask.sources is None
     assert len(c.sha256) == 64
 
@@ -181,6 +183,82 @@ def test_structure_mistakes_are_refused(
     refused(tmp_path, BASE.replace(*change, 1), match)
 
 
+def test_a_delete_may_carry_a_json_body(tmp_path: Path) -> None:
+    text = BASE.replace(
+        '[[remove.file]]\ndelete = "/docs/{id}"',
+        '[[remove.file]]\ndelete = "/docs"\njson = { ids = ["{id}"], doc = "{doc.filename}" }',
+    ).replace(
+        'delete = "/docs/{item.id}"',
+        'delete = { delete = "/docs", json = { ids = ["{item.id}"], run = "{run}" } }',
+    )
+    c = load(write(tmp_path, text))
+    (remove,) = c.remove["file"]
+    assert remove.method == "DELETE" and remove.json == {"ids": ["{id}"], "doc": "{doc.filename}"}
+    assert c.cleanup[0].delete.json == {"ids": ["{item.id}"], "run": "{run}"}
+
+
+@pytest.mark.parametrize(
+    "body", ['form = { id = "{id}" }', 'multipart = { file = { filename = "a", text = "b" } }']
+)
+def test_a_delete_body_must_be_json(tmp_path: Path, body: str) -> None:
+    text = BASE.replace(
+        '[[remove.file]]\ndelete = "/docs/{id}"', f'[[remove.file]]\ndelete = "/docs"\n{body}'
+    )
+    refused(tmp_path, text, "a delete request takes only a json body")
+
+
+def test_a_delete_body_uses_only_known_variables(tmp_path: Path) -> None:
+    text = BASE.replace(
+        '[[remove.file]]\ndelete = "/docs/{id}"',
+        '[[remove.file]]\ndelete = "/docs"\njson = { ids = ["{nope}"] }',
+    )
+    refused(tmp_path, text, r"remove.file\[1\]: \{nope\} has no value")
+    secret = text.replace('"{nope}"', '"{env.TINY_TOKEN}"')
+    refused(tmp_path, secret, "only be used in \\[auth\\]")
+
+
+AGAIN = """
+[[add_again]]
+post = "/attach"
+json = { id = "{id}", doc = "{doc.filename}" }
+capture = { link = "$.link" }
+
+[[remove.twice]]
+delete = "/links/{link}"
+json = { id = "{id}" }
+"""
+
+
+def test_twice_may_add_the_same_document_again(tmp_path: Path) -> None:
+    c = load(write(tmp_path, BASE.replace("[ask]", AGAIN + "\n[ask]")))
+    (again,) = c.add_again
+    assert again.json == {"id": "{id}", "doc": "{doc.filename}"} and set(c.remove) == {
+        "file",
+        "twice",
+    }
+    assert load(write(tmp_path, BASE, "plain.toml")).add_again == ()
+
+
+def test_adding_again_needs_the_twice_path(tmp_path: Path) -> None:
+    no_twice = AGAIN.split("[[remove.twice]]")[0]
+    refused(tmp_path, BASE.replace("[ask]", no_twice + "\n[ask]"), r"needs \[\[remove.twice\]\]")
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        (('id = "{id}", doc', 'id = "{nope}", doc'), r"add_again\[1\]: \{nope\} has no value"),
+        (('json = { q = "{question}" }', 'json = { q = "{link}" }'), r"\{link\} has no value"),
+    ],
+)
+def test_what_adding_again_may_use_and_who_sees_its_captures(
+    tmp_path: Path, change: tuple[str, str], match: str
+) -> None:
+    refused(tmp_path, BASE.replace("[ask]", AGAIN + "\n[ask]").replace(*change, 1), match)
+    file_link = BASE.replace('delete = "/docs/{id}"', 'delete = "/docs/{link}"', 1)
+    refused(tmp_path, file_link.replace("[ask]", AGAIN + "\n[ask]"), r"\{link\} has no value")
+
+
 def test_required_steps(tmp_path: Path) -> None:
     refused(tmp_path, BASE.split("[[add]]")[0], r"\[\[add\]\]: is required")
     no_ask = BASE.split("[ask]")[0] + "[[cleanup]]" + BASE.split("[[cleanup]]")[1]
@@ -235,6 +313,9 @@ def test_conversation_id_mode_needs_its_path(tmp_path: Path) -> None:
         ('timeout_s = "60"', "number of seconds"),
         ("max_response_bytes = 10", "whole number"),
         ("max_response_bytes = 1e9", "whole number"),
+        ("max_request_bytes = 10", r"max_request_bytes: must be a whole number"),
+        ("max_request_bytes = true", r"max_request_bytes: must be a whole number"),
+        ("max_request_bytes = 200_000_000", r"max_request_bytes: must be a whole number"),
     ],
 )
 def test_limits_are_bounded(tmp_path: Path, limits: str, match: str) -> None:
@@ -242,8 +323,9 @@ def test_limits_are_bounded(tmp_path: Path, limits: str, match: str) -> None:
 
 
 def test_limits_can_be_set(tmp_path: Path) -> None:
-    c = load(write(tmp_path, BASE + "\n[limits]\ntimeout_s = 5\nmax_response_bytes = 2048\n"))
-    assert c.timeout_s == 5.0 and c.max_response_bytes == 2048
+    limits = "\n[limits]\ntimeout_s = 5\nmax_response_bytes = 2048\nmax_request_bytes = 4096\n"
+    c = load(write(tmp_path, BASE + limits))
+    assert c.timeout_s == 5.0 and c.max_response_bytes == 2048 and c.max_request_bytes == 4096
 
 
 @pytest.mark.parametrize(

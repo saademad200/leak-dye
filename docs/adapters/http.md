@@ -43,12 +43,13 @@ and later requests use them.
 |---|---|---|
 | `[assistant]` | yes | `name` (shown in reports), `url` (`--url` overrides it), optional `version = { get = "...", value = "$.path" }` |
 | `[auth]` | no | `headers`, each value built from environment variables only: `"Bearer {env.LEAKDYE_TOKEN}"` |
-| `[limits]` | no | `timeout_s` (default 60, at most 600) and `max_response_bytes` (default 5000000) |
+| `[limits]` | no | `timeout_s` (default 60, at most 600), `max_response_bytes` (default 5000000) and `max_request_bytes` (default 1000000) |
 | `[paths]` | no | `not_offered` and `untested`: check id = the reason, shown in the report |
 | `[[check]]` | no | For `doctor` only: a `get` request, a `show` path and a `label` |
 | `[[space]]` | no | Once per run: make the test space |
 | `[[place]]` | no | Once per folder |
 | `[[add]]` | yes | Add one document |
+| `[[add_again]]` | no | For `delete:twice`: add the same stored document a second time |
 | `[[remove.file]]`, `[[remove.folder]]`, `[[remove.twice]]` | at least one remove or change | Delete a document by that path |
 | `[[change.edit]]`, `[[change.upload]]` | | Replace a document by that path |
 | `[ask]` | yes | Ask one question and read the answer |
@@ -57,10 +58,31 @@ and later requests use them.
 
 The blocks you write decide the checks: `remove.file` gives `delete:file`, `remove.folder` gives
 `delete:folder`, `remove.twice` gives `delete:twice`, `change.edit` gives `replace:edit` and
-`change.upload` gives `replace:upload`. For `remove.twice`, `[[add]]` runs twice for the document,
-and `[[remove.twice]]` runs once for each copy. A check with no block is
-reported as not tested, "This config does not map it", unless `[paths]` gives another reason.
+`change.upload` gives `replace:upload`. A check with no block is reported as not tested, "This
+config does not map it", unless `[paths]` gives another reason.
 `delete:shared`, `sync:source` and `access` are not tested by this adapter yet.
+
+### Adding a document twice
+
+`delete:twice` adds one document twice, removes it, and checks that no copy still answers. It
+works in one of two ways:
+
+- **Two uploads.** Without `[[add_again]]`, `[[add]]` runs twice, so the assistant stores two
+  copies, and `[[remove.twice]]` runs once for each copy.
+- **The same stored document, added again.** With `[[add_again]]`, `[[add]]` runs once and
+  `[[add_again]]` runs after it, using what `[[add]]` captured. A person removes one stored
+  document once, so `[[remove.twice]]` runs once, with the captures of both steps.
+
+```toml
+[[add_again]]                       # attach the stored file to the workspace a second time
+post = "/api/v1/workspace/{slug}/update-embeddings"
+json = { adds = ["{docpath}"] }
+```
+
+Use the second way when the assistant lets the same stored file be attached twice. Two uploads
+give two stored files, each removed on its own, and miss a bug in how one removal clears every
+attachment. `[[add_again]]` needs `[[remove.twice]]`. The report's note on the assistant says
+when a config adds the same document again.
 
 ### A request
 
@@ -75,7 +97,9 @@ capture = { file = "$.id" }                 # name = JSON path into the reply
 - The address is a path on the assistant's address, starting with one `/`. A full URL is refused,
   so the credentials never go to another host.
 - The body is one of `json` (any TOML value), `form` (text values) or `multipart` (text fields, or
-  a file as `{ filename, text, type }`). `get` and `delete` take no body.
+  a file as `{ filename, text, type }`). `get` takes no body, and `delete` takes only `json`.
+- A body larger than `max_request_bytes` is an error, and the request is not sent. No request body
+  is written to the transcript, the terminal or the reports.
 - A reply other than 2xx stops the step with the status and the first 200 characters of the
   reply. A capture that matches nothing also stops it.
 
@@ -111,7 +135,8 @@ delete = "/api/v1/files/{item.id}"
 repeats the last one, or `total` items are read. `match` reads each item's name and keeps the
 items whose name equals, or starts with, a value that must include `{space}` or `{run}`. So
 cleanup can delete only what the run added. `delete` is a path or a full request, run for each
-match, with `{item.…}` from the listed item.
+match, with `{item.…}` from the listed item, such as
+`delete = { delete = "/api/v1/documents", json = { names = ["{item.name}"] } }`.
 
 `[[inventory]]` lists the same way, and `id = "file {item.id}"` names each item.
 
@@ -124,7 +149,8 @@ match, with `{item.…}` from the listed item.
 | captures from `[[space]]` | after the request that captures them | such as `{kb}` |
 | `{place}`, captures from `[[place]]` | `[[place]]`, add, remove, change | the folder's name, and values such as `{folder}` |
 | `{doc.filename}`, `{doc.text}`, `{doc.title}`, `{doc.id}` | add, remove, change | the test document; in a change, the new version |
-| captures from `[[add]]` | remove, change | such as `{file}`; a change can capture new values |
+| captures from `[[add]]` | `[[add_again]]`, remove, change | such as `{file}`; a change can capture new values |
+| captures from `[[add_again]]` | `[[remove.twice]]` | such as `{link}` |
 | `{question}`, `{messages}`, `{conversation}` | `[ask]` | see above |
 | `{page}`, `{item.…}` | lists, cleanup, inventory | the page number, and a listed item's fields |
 | `{env.NAME}` | `[auth]` only | the environment variable `NAME` |

@@ -163,7 +163,7 @@ HOW = {
     "upload": "uploads a new version over it",
     "source": "deletes it at the source and lets the sync run",
     "shared": "removes it from the shared space",
-    "twice": "removes it from both places it was added to",
+    "twice": "removes the document it added twice",
 }
 
 

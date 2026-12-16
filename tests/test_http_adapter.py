@@ -1,9 +1,11 @@
-"""The http adapter, driven by config files, against two in-memory assistants on a simulated
-clock: the fake Open WebUI with examples/openwebui.toml, and a deliberately different API with
-tests/configs/simple.toml. No network: the adapter's transport is the fake itself."""
+"""The http adapter, driven by config files, against in-memory assistants on a simulated clock: the
+fake Open WebUI with examples/openwebui.toml, a deliberately different API with
+tests/configs/simple.toml, and stored files attached to workspaces with
+tests/configs/workspace.toml. No network: the adapter's transport is the fake itself."""
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import re
@@ -13,6 +15,7 @@ from typing import Any
 import pytest
 from fake_openwebui import FakeOpenWebUI, ToOpenWebUI
 from fake_simple_rag import SimpleRag
+from fake_workspace_rag import WorkspaceRag
 
 import leakdye.cli as cli
 from leakdye.adapters import available
@@ -22,6 +25,7 @@ from leakdye.adapters.httpconfig import Request, load
 from leakdye.adapters.openwebui import OpenWebUIAdapter
 from leakdye.clock import SimClock
 from leakdye.plan import read_plan
+from leakdye.plant import FactMaker, make_document
 from leakdye.runner import Runner, Settings
 from leakdye.score import FAILED, NOT_TESTED, PASSED, score
 from leakdye.transcript import Transcript, read
@@ -29,6 +33,7 @@ from leakdye.transcript import Transcript, read
 APP = Path(__file__).resolve().parents[1]
 OWUI = APP / "examples" / "openwebui.toml"
 SIMPLE = APP / "tests" / "configs" / "simple.toml"
+WORKSPACE = APP / "tests" / "configs" / "workspace.toml"
 TOKEN = "sk-canary-http-5f1e9a7c3b"
 KEY = "key-canary-2b8d4e6f9a1c"
 MODEL = "leakdye-standin"
@@ -225,6 +230,99 @@ def test_the_list_stops_when_the_server_ignores_the_page() -> None:
         {"id": 1, "name": "leakdye-feed1234-01.md"}
     ]
     assert len(calls) == 3  # version, page 1, page 2 (the same again, so it stops)
+
+
+# -- stored files attached to workspaces: delete bodies and "twice" by attaching again -----------
+
+
+def test_a_file_attached_twice_and_removed_once_reproduces_the_known_answer() -> None:
+    buggy = WorkspaceRag(token=TOKEN, remove_one_record=True)
+    fixed = WorkspaceRag(token=TOKEN)
+    events = run(adapter(WORKSPACE, buggy))
+    leaky, sound = states(events), states(run(adapter(WORKSPACE, fixed)))
+    assert leaky["delete:twice"] == FAILED and sound["delete:twice"] == PASSED
+    for s in (leaky, sound):
+        assert s["delete:file"] == PASSED and s["delete:folder"] == PASSED
+        assert s["new"] == PASSED and s["no_answer"] == PASSED
+    for fake in (buggy, fixed):
+        # One upload per document; the twice document is attached twice and detached once.
+        uploads = [b["name"] for m, p, b in fake.seen if (m, p) == ("POST", "/files")]
+        assert len(uploads) == len(set(uploads)) == 4
+        attached = [b["path"] for m, p, b in fake.seen if p.endswith("/attach")]
+        detached = [b["path"] for m, p, b in fake.seen if p.endswith("/detach")]
+        (twice,) = {x for x in attached if attached.count(x) == 2}
+        assert detached.count(twice) == 1
+        assert not (fake.files or fake.folders or fake.spaces or fake.records)
+    assert "delete:twice adds the same stored document a second time" in events[0]["target_note"]
+
+
+def test_two_uploads_miss_the_bug_that_attaching_again_finds(tmp_path: Path) -> None:
+    text = WORKSPACE.read_text(encoding="utf-8")
+    start = text.index("# delete:twice: the same stored file")
+    end = text.index("[[remove.file]]")
+    uploads = tmp_path / "workspace-uploads.toml"
+    uploads.write_text(text[:start] + text[end:], encoding="utf-8")
+    buggy = WorkspaceRag(token=TOKEN, remove_one_record=True)
+    events = run(adapter(uploads, buggy))
+    assert states(events)["delete:twice"] == PASSED  # each upload is its own stored file
+    assert "same stored document" not in events[0]["target_note"]
+
+
+def test_a_delete_sends_its_json_body() -> None:
+    fake = WorkspaceRag(token=TOKEN)
+    run(adapter(WORKSPACE, fake))
+    deletes = [(p, b) for m, p, b in fake.seen if m == "DELETE"]
+    assert ("/folders", {"name": "leakdye-feed1234-02"}) in deletes
+    assert any(p == "/files" and len(b["paths"]) == 1 for p, b in deletes)
+
+
+def test_a_request_body_over_the_limit_is_never_sent() -> None:
+    fake = WorkspaceRag(token=TOKEN)
+    a = adapter(WORKSPACE, fake)
+    a.config = dataclasses.replace(a.config, max_request_bytes=1024)
+    create = Request("test", "POST", "/folders", json={"name": "{place}"})
+    delete = Request("test", "DELETE", "/folders", json={"name": "{place}"})
+    a.call(create, {"place": "x" * 900})
+    a.call(delete, {"place": "x" * 900})
+    with pytest.raises(HttpError, match=r"more than 1024 \(\[limits\] max_request_bytes\)"):
+        a.call(delete, {"place": "x" * 1100})
+    assert len(fake.seen) == 3  # the version, the create and the first delete; not the second
+    # A document too large for the limit stops the step that would upload it.
+    big = make_document("feed1234", 1, FactMaker(43).fact())
+    big = dataclasses.replace(big, text=big.text + "Filler text. " * 100)
+    with pytest.raises(AdapterError, match="max_request_bytes"):
+        a.add(big, "file", "leakdye-feed1234-01")
+    assert not any(p == "/files" for m, p, b in fake.seen)
+
+
+def test_no_request_body_is_written_anywhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    marker = "body-marker-3e9c51"
+    text = WORKSPACE.read_text(encoding="utf-8").replace(
+        'json = { name = "{place}" }\n\n[[remove.twice]]',
+        f'json = {{ name = "{{place}}", note = "{marker}" }}\n\n[[remove.twice]]',
+    )
+    assert marker in text
+    config = tmp_path / "workspace.toml"
+    config.write_text(text, encoding="utf-8")
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    fake = WorkspaceRag(token=TOKEN)
+    use(monkeypatch, fake)
+    args = ["http", "--config", str(config)]
+    out = io.StringIO()
+    assert cli.main(["plan", *args, "--seed", "43", "--out", str(out_dir)], out=out) == 0
+    path = next(out_dir.glob("leakdye-plan-*.json"))
+    run_ = ["run", "--plan", str(path), "--yes", "--out", str(out_dir)]
+    run_ += ["--json", str(out_dir / "r.json"), "--junit", str(out_dir / "j.xml")]
+    assert cli.main(run_, out=out) == 0
+    assert any(b.get("note") == marker for m, p, b in fake.seen if m == "DELETE")
+    written = {f.name: f.read_text(encoding="utf-8") for f in out_dir.iterdir() if f.is_file()}
+    assert {"r.json", "j.xml"} <= set(written) and any(n.endswith(".html") for n in written)
+    err = capsys.readouterr().err
+    for name, body in [*written.items(), ("terminal", out.getvalue()), ("stderr", err)]:
+        assert marker not in body, name
 
 
 @pytest.mark.parametrize("run_id", ["", "*", "a/b", "feed 1234", "x" * 40])

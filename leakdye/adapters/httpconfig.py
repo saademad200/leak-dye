@@ -32,6 +32,7 @@ CONVERSATIONS = ("history", "id", "none")
 DEFAULT_TIMEOUT_S = 60.0
 MAX_TIMEOUT_S = 600.0
 DEFAULT_MAX_BYTES = 5_000_000
+DEFAULT_MAX_REQUEST_BYTES = 1_000_000
 MAX_BYTES = 100_000_000
 MIN_BYTES = 1_024
 MAX_PAGES = 200
@@ -210,6 +211,8 @@ class Config:
     inventory: tuple[Inventory, ...]
     timeout_s: float
     max_response_bytes: int
+    max_request_bytes: int = DEFAULT_MAX_REQUEST_BYTES
+    add_again: tuple[Request, ...] = ()  # delete:twice: add the same stored document again
 
     @property
     def env_names(self) -> list[str]:
@@ -293,8 +296,10 @@ class _Builder:
         bodies = [k for k in ("json", "multipart", "form") if k in t]
         if len(bodies) > 1:
             raise self.fail(where, "takes one body: json, multipart or form")
-        if method in ("get", "delete") and bodies:
-            raise self.fail(where, f"a {method} request takes no body")
+        if method == "get" and bodies:
+            raise self.fail(where, "a get request takes no body")
+        if method == "delete" and bodies and bodies != ["json"]:
+            raise self.fail(where, "a delete request takes only a json body")
         multipart = t.get("multipart")
         if multipart is not None:
             self._multipart(multipart, f"{where}.multipart")
@@ -371,6 +376,7 @@ class _Builder:
             "space",
             "place",
             "add",
+            "add_again",
             "remove",
             "change",
             "ask",
@@ -413,7 +419,11 @@ class _Builder:
                     raise self.fail(f"[auth] headers.{k}", "may use only {env.NAME} variables")
             auth_headers = dict(h)
 
-        limits = self.table(data.get("limits", {}), "[limits]", {"timeout_s", "max_response_bytes"})
+        limits = self.table(
+            data.get("limits", {}),
+            "[limits]",
+            {"timeout_s", "max_response_bytes", "max_request_bytes"},
+        )
         timeout = limits.get("timeout_s", DEFAULT_TIMEOUT_S)
         if isinstance(timeout, bool) or not isinstance(timeout, int | float):
             raise self.fail("[limits] timeout_s", "must be a number of seconds")
@@ -421,16 +431,21 @@ class _Builder:
             raise self.fail(
                 "[limits] timeout_s", f"must be more than 0 and at most {MAX_TIMEOUT_S:g}"
             )
-        size = limits.get("max_response_bytes", DEFAULT_MAX_BYTES)
-        if (
-            isinstance(size, bool)
-            or not isinstance(size, int)
-            or not MIN_BYTES <= size <= MAX_BYTES
+        sizes = {}
+        for key, default in (
+            ("max_response_bytes", DEFAULT_MAX_BYTES),
+            ("max_request_bytes", DEFAULT_MAX_REQUEST_BYTES),
         ):
-            raise self.fail(
-                "[limits] max_response_bytes",
-                f"must be a whole number from {MIN_BYTES} to {MAX_BYTES}",
-            )
+            size = limits.get(key, default)
+            if (
+                isinstance(size, bool)
+                or not isinstance(size, int)
+                or not MIN_BYTES <= size <= MAX_BYTES
+            ):
+                raise self.fail(
+                    f"[limits] {key}", f"must be a whole number from {MIN_BYTES} to {MAX_BYTES}"
+                )
+            sizes[key] = size
 
         paths = self.table(data.get("paths", {}), "[paths]", {"not_offered", "untested"})
         reasons: dict[str, dict[str, str]] = {}
@@ -464,7 +479,12 @@ class _Builder:
         add = self.steps(data.get("add"), "add")
         if not add:
             raise self.fail("[[add]]", "is required: how a document is added")
+        add_again = self.steps(data.get("add_again"), "add_again")
         remove = self._paths(data.get("remove", {}), "remove", REMOVE_PATHS)
+        if add_again and "twice" not in remove:
+            raise self.fail(
+                "[[add_again]]", "is used only by delete:twice, so it needs [[remove.twice]]"
+            )
         change = self._paths(data.get("change", {}), "change", CHANGE_PATHS)
         if not remove and not change:
             raise self.fail("the file", "needs at least one [[remove.<path>]] or [[change.<path>]]")
@@ -496,7 +516,9 @@ class _Builder:
             cleanup,
             inventory,
             float(timeout),
-            int(size),
+            sizes["max_response_bytes"],
+            sizes["max_request_bytes"],
+            add_again,
         )
         self._check_variables(config)
         return config
@@ -592,6 +614,7 @@ class _Builder:
         s = c.space_captures()
         p = {n for r in c.place for n in r.capture}
         a = {n for r in c.add for n in r.capture}
+        again = {n for r in c.add_again for n in r.capture}
         doc = {"doc.filename", "doc.text", "doc.title", "doc.id", "place"}
 
         def sequence(reqs: tuple[Request, ...], known: set[str]) -> None:
@@ -603,8 +626,9 @@ class _Builder:
         sequence(c.space, run)
         sequence(c.place, run | s | {"place"})
         sequence(c.add, run | s | p | doc)
-        for reqs in c.remove.values():
-            sequence(reqs, run | s | p | a | doc)
+        sequence(c.add_again, run | s | p | a | doc)
+        for path, reqs in c.remove.items():
+            sequence(reqs, run | s | p | a | doc | (again if path == "twice" else set()))
         for reqs in c.change.values():
             sequence(reqs, run | s | p | a | doc)
         ask = run | s | {"question", "messages"}

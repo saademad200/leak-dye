@@ -236,10 +236,16 @@ class HttpAdapter:
             body, content_type = self._body(req, variables)
         except MissingVariable as exc:
             raise self._fail(f"{req.where}: {exc}") from exc
+        where = f"{req.method} {path.split('?')[0]}"
+        limit = self.config.max_request_bytes
+        if body is not None and len(body) > limit:
+            raise self._fail(
+                f"{where}: the request body is {len(body)} bytes, more than {limit} "
+                "([limits] max_request_bytes)"
+            )
         headers = {"Accept": "application/json", **headers, **self.auth}
         if content_type:
             headers["Content-Type"] = content_type
-        where = f"{req.method} {path.split('?')[0]}"
         status, raw = self.send(
             req.method,
             self.base + path,
@@ -325,7 +331,14 @@ class HttpAdapter:
 
     def add(self, doc: TestDocument, path: str, place: str) -> str:
         v = {**self._place_vars(place), "doc": _doc_vars(doc)}
-        copies = [self.run_steps(self.config.add, v) for _ in range(2 if path == "twice" else 1)]
+        if path == "twice" and self.config.add_again:
+            # One stored document added a second time: one copy to remove, removed once.
+            first = self.run_steps(self.config.add, v)
+            copies = [{**first, **self.run_steps(self.config.add_again, {**v, **first})}]
+        else:
+            copies = [
+                self.run_steps(self.config.add, v) for _ in range(2 if path == "twice" else 1)
+            ]
         handle = f"d{len(self._docs) + 1}"
         self._docs[handle] = _Doc(place, doc, copies)
         return handle
@@ -340,7 +353,7 @@ class HttpAdapter:
         steps = self.config.remove.get(path)
         if not steps:
             raise HttpError(f"the config has no [[remove.{path}]]")
-        for copy in d.copies:  # "twice" removes each copy; every other path has one
+        for copy in d.copies:  # "twice" by uploading removes each upload; every other path has one
             self.run_steps(steps, {**self._places[d.place], **copy, "doc": _doc_vars(d.doc)})
 
     def replace(self, handle: str, doc: TestDocument, path: str) -> str:
@@ -430,6 +443,11 @@ class HttpAdapter:
         untested["access"] = "The http adapter can't run this check yet."
         untested.update(c.untested)
         reads = "; the model is the stand-in, so its input is recorded" if self.standin_log else ""
+        again = (
+            " delete:twice adds the same stored document a second time and removes it once."
+            if c.add_again and "twice" in c.remove
+            else ""
+        )
         return Capabilities(
             name=f"{c.name} {self.server_version}".strip(),
             remove_paths=tuple(p for p in REMOVE_PATHS if p in c.remove),
@@ -441,7 +459,7 @@ class HttpAdapter:
             model_input=self.standin_log is not None,
             not_offered=dict(c.not_offered),
             untested=untested,
-            note=f"Asked through {c.name}'s HTTP API as described in {c.path.name}{reads}.",
+            note=f"Asked through {c.name}'s HTTP API as described in {c.path.name}{reads}.{again}",
         )
 
     # -- doctor -----------------------------------------------------------------------------------
