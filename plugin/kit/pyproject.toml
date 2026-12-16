@@ -11,4 +11,4 @@ dependencies = ["leak-dye"]
 package = false
 
 [tool.uv.sources]
-leak-dye = { git = "https://github.com/saademad200/leak-dye", rev = "bc2ad5d89b473efa44efe3a4e59ad2109c464666" }
+leak-dye = { git = "https://github.com/saademad200/leak-dye", rev = "b3cd285b91ed9fceb3b4e1dbcef24fe34d6db02d" }
