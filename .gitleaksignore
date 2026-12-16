@@ -1,0 +1,2 @@
+# A made-up token, not a secret: the test plants it and checks it never appears in any output.
+bc2ad5d89b473efa44efe3a4e59ad2109c464666:tests/test_plan_and_safety.py:generic-api-key:23
