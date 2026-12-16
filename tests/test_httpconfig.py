@@ -79,6 +79,8 @@ def test_the_worked_examples_load() -> None:
     simple = load(APP / "tests" / "configs" / "simple.toml")
     assert simple.ask.conversation == "id"
     assert simple.env_names == ["LEAKDYE_TOKEN", "SIMPLE_KEY"]
+    twice = load(APP / "evidence" / "anythingllm-http" / "anythingllm-twice.toml")
+    assert set(twice.remove) == {"twice"} and len(twice.add_again) == 1 and not twice.change
 
 
 # -- secrets --------------------------------------------------------------------------------------

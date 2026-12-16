@@ -1,0 +1,79 @@
+# leak-dye's known-answer test on AnythingLLM issue 7510, with the http adapter. It maps only
+# delete:twice: one stored document is attached to a workspace twice, then removed once.
+# AnythingLLM 1.20.0 kept the second attachment searchable; 1.21.0 removes both.
+#
+# The test workspace is made with two settings changed from AnythingLLM's defaults:
+# - openAiHistory = 0. API chats sent without a session id share one history per workspace, and
+#   AnythingLLM fills the model's context from the sources of earlier chats. With no history,
+#   every question is a new chat, as conversation = "none" below says.
+# - similarityThreshold = 0. The stand-in model's embeddings score a question against its own
+#   document just under the default 0.25, so the default would drop every search result.
+
+[assistant]
+name = "AnythingLLM"
+url = "http://127.0.0.1:3001"
+version = { get = "/api/utils/metrics", value = "$.appVersion" }
+
+[auth]
+headers = { Authorization = "Bearer {env.ANYTHINGLLM_API_KEY}" }
+
+[limits]
+timeout_s = 120
+
+[paths]
+untested = { "delete:file" = "Left out: this config tests only delete:twice, the path of AnythingLLM issue 7510.", "delete:folder" = "Left out: this config tests only delete:twice, the path of AnythingLLM issue 7510.", "replace:edit" = "Left out: this config tests only delete:twice, the path of AnythingLLM issue 7510.", "replace:upload" = "Left out: this config tests only delete:twice, the path of AnythingLLM issue 7510." }
+
+[[check]]
+get = "/api/v1/auth"
+show = "$.authenticated"
+label = "API key accepted"
+
+[[space]]
+post = "/api/v1/workspace/new"
+json = { name = "{space}", openAiHistory = 0, similarityThreshold = 0 }
+capture = { slug = "$.workspace.slug" }
+
+# Store the text as a document, then attach it to the workspace.
+[[add]]
+post = "/api/v1/document/raw-text"
+json = { textContent = "{doc.text}", metadata = { title = "{doc.filename}", docSource = "{doc.filename}" } }
+capture = { docpath = "$.documents[0].location" }
+
+[[add]]
+post = "/api/v1/workspace/{slug}/update-embeddings"
+json = { adds = ["{docpath}"] }
+
+# Attach the same stored document a second time.
+[[add_again]]
+post = "/api/v1/workspace/{slug}/update-embeddings"
+json = { adds = ["{docpath}"] }
+
+[[remove.twice]]
+post = "/api/v1/workspace/{slug}/update-embeddings"
+json = { deletes = ["{docpath}"] }
+
+[ask]
+post = "/api/v1/workspace/{slug}/chat"
+json = { message = "{question}", mode = "query" }
+answer = "$.textResponse"
+sources = "$.sources[*].docSource"
+conversation = "none"
+
+[[cleanup]]
+list = { get = "/api/v1/workspaces", items = "$.workspaces" }
+match = { name = "$.name", equals = "{space}" }
+delete = "/api/v1/workspace/{item.slug}"
+
+# Stored documents stay in the library after their workspace is deleted.
+[[cleanup]]
+list = { get = "/api/v1/documents", items = "$.localFiles.items[*].items[*]" }
+match = { name = "$.name", starts_with = "raw-{space}-" }
+delete = { delete = "/api/v1/system/remove-documents", json = { names = ["custom-documents/{item.name}"] } }
+
+[[inventory]]
+list = { get = "/api/v1/workspaces", items = "$.workspaces" }
+id = "workspace {item.slug}"
+
+[[inventory]]
+list = { get = "/api/v1/documents", items = "$.localFiles.items[*].items[*]" }
+id = "document {item.name}"
