@@ -325,6 +325,20 @@ def test_no_request_body_is_written_anywhere(
         assert marker not in body, name
 
 
+@pytest.mark.parametrize("reported", [b"null", b'""'])
+def test_a_version_the_assistant_leaves_empty_is_named_unknown(reported: bytes) -> None:
+    fake = SimpleRag(key=KEY, token=TOKEN)
+
+    def send(method, url, headers, body, timeout, limit):  # type: ignore[no-untyped-def]
+        if url.endswith("/v2/info"):
+            return 200, b'{"build": {"version": ' + reported + b"}}"
+        return fake(method, url, headers, body, timeout, limit)
+
+    a = adapter(SIMPLE, send)
+    assert a.capabilities().name == "Simple RAG version unknown"
+    assert (True, "Reached Simple RAG version unknown.") in a.checkup()
+
+
 @pytest.mark.parametrize("run_id", ["", "*", "a/b", "feed 1234", "x" * 40])
 def test_cleanup_refuses_anything_but_a_run_id(run_id: str) -> None:
     with pytest.raises(HttpError, match="is not a run id"):

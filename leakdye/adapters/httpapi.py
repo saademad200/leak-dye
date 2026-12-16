@@ -630,7 +630,9 @@ def connect(target: Target, send: Transport | None = None) -> HttpAdapter:
     if config.version is not None:
         req, path = config.version
         try:
-            adapter.server_version = str(path.one(adapter.call(req, {"model": target.model})))
+            got = path.one(adapter.call(req, {"model": target.model}))
+            # A version the assistant leaves empty is named, not shown as "None".
+            adapter.server_version = "version unknown" if got in (None, "") else str(got)
         except (AdapterError, PathError) as exc:
             raise AdapterError(f"could not reach {config.name} at {url}: {exc}") from exc
     return adapter
