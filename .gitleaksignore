@@ -1,2 +1,6 @@
 # A made-up token, not a secret: the test plants it and checks it never appears in any output.
 bc2ad5d89b473efa44efe3a4e59ad2109c464666:tests/test_plan_and_safety.py:generic-api-key:23
+# Two more made-up keys: the http adapter's tests and the plugin's tests plant them and check they
+# never appear in any output.
+a1ad29dfc909aa7709f3f3a5327a28ee7a57e71e:tests/test_http_adapter.py:generic-api-key:34
+d4ebe656d9716c812fcb10db147e588271dd7d86:tests/test_plugin.py:generic-api-key:184
