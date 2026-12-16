@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.4.0
+
+### Deleting with a request body
+
+- In an http config, a `delete` request may carry a `json` body, built like any other body. So may
+  the `delete` of a `[[cleanup]]` step. `form` and `multipart` bodies are still refused on
+  `delete`, and `get` still takes no body.
+- Every request body has a size limit: 1,000,000 bytes unless `[limits] max_request_bytes` changes
+  it. A larger body is an error that names the limit and the setting, and the request is not sent.
+- A request body is never written to the transcript, the report, the terminal, or the `--json` and
+  `--junit` files.
+
+### Adding the same document twice
+
+- `[[add_again]]` adds the same stored document a second time, such as attaching one stored file
+  to a workspace again. With it, `delete:twice` adds the document, adds it again and removes it
+  once. Without it, `delete:twice` uploads the document twice and removes each copy, as before.
+- `evidence/anythingllm-http/anythingllm-twice.toml` maps `delete:twice` for AnythingLLM's
+  developer API with `[[add_again]]`. With it, the known-answer test fails AnythingLLM 1.20.0 and
+  passes 1.21.0, the release that fixed issue 7510 (`evidence/anythingllm-http/`).
+- The report's note on the assistant says when a config adds the same document again. The plan
+  describes `delete:twice` as "removes the document it added twice".
+
+### Stand-in
+
+- A compatibility fix: the openai SDKs request base64 embeddings by default; the stand-in returned
+  floats, so SDK-based apps stored zero vectors. The stand-in now returns base64 when a request
+  sets `encoding_format` to `base64`, lists of numbers when it sets `float` or nothing, and a 400
+  error for any other value.
+
+### Other changes
+
+- When an assistant's version request returns null or an empty string, the report names it
+  "version unknown". 0.3.0 printed "None" for null.
+
 ## 0.3.0
 
 ### Breaking change: Python 3.11 or later
