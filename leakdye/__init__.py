@@ -3,4 +3,4 @@
 Plant invented figures, delete or change them, check the answers.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

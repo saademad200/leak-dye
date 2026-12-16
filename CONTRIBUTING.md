@@ -28,6 +28,11 @@ the questions and the assistant's answers.
 
 ## Writing an adapter
 
+If the assistant has an HTTP API with JSON replies, try a config file for the `http` adapter
+first: [docs/adapters/http.md](docs/adapters/http.md) documents it, and `tests/configs/simple.toml`
+with `tests/fake_simple_rag.py` shows how to test one against a local fake. A config that works
+for a widely used assistant is welcome in `examples/`.
+
 An adapter connects the kit to one assistant. The interface is in `leakdye/adapters/base.py` and
 described under "Connecting to an assistant" in [docs/spec.md](docs/spec.md). The Open WebUI
 adapter (`leakdye/adapters/openwebui.py`) is a complete example, and

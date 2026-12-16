@@ -138,9 +138,55 @@ else; on Open WebUI it then checks that every knowledge base and file that was t
 there.
 
 The token is read only from the environment. Any copy of it, even one the server quotes back, is
-replaced by `[token]` in the transcript, the report and the terminal. Other assistants plug in as
-adapters, found by name; `docs/spec.md` describes the interface and
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to write one.
+replaced by `[token]` in the transcript, the report and the terminal.
+
+## Any assistant with an HTTP API
+
+The `http` adapter tests an assistant described in a TOML file: the requests that set up a test
+space, add a document, delete or change it, ask a question and clean up, and where each reply
+holds the values the next request needs. No Python is needed.
+
+```toml
+[auth]
+headers = { Authorization = "Bearer {env.LEAKDYE_TOKEN}" }
+
+[[add]]
+post = "/v2/documents"
+json = { name = "{doc.filename}", content = "{doc.text}" }
+capture = { id = "$.document.id" }
+
+[[remove.file]]
+delete = "/v2/documents/{id}"
+
+[ask]
+post = "/v2/ask"
+json = { query = "{question}", conversation_id = "{conversation}" }
+answer = "$.reply.text"
+sources = "$.citations[*].document_name"
+conversation = "id"
+conversation_id = "$.conversation_id"
+
+[[cleanup]]
+list = { get = "/v2/documents?page={page}", items = "$.data", pages = true }
+match = { name = "$.name", starts_with = "{space}-" }
+delete = "/v2/documents/{item.id}"
+```
+
+That is most of [a config the tests run](tests/configs/simple.toml) against a fake assistant.
+
+```console
+$ leakdye doctor http --config assistant.toml --model <model>
+$ leakdye plan http --config assistant.toml --model <model>
+```
+
+`doctor` checks the file before anything is sent. Where it can, it asks one test question and
+shows what the file reads from the reply, so a wrong path shows up before a run adds anything.
+The file's `[auth]` reads credentials from environment variables, and each value is hidden like the
+token. [`examples/openwebui.toml`](examples/openwebui.toml) describes Open WebUI
+0.11 in full, and [docs/adapters/http.md](docs/adapters/http.md) documents every key.
+
+Assistants that need more than a config can describe plug in as Python adapters, found by name;
+`docs/spec.md` describes the interface and [CONTRIBUTING.md](CONTRIBUTING.md) says how to write one.
 
 The author takes on paid work running leak-dye against in-house assistants and writing adapters
 for them: [saademad200.github.io/work-with-me](https://saademad200.github.io/work-with-me/).
@@ -192,9 +238,9 @@ The `plugin/` folder is a Claude Code plugin:
 /plugin install leak-dye@leak-dye
 ```
 
-`/leak-dye:demo` runs the demo. `/leak-dye:run` walks through a run on your own assistant: it
-checks the connection, shows you the plan and asks you to confirm the assistant is a test space
-before it runs. `/leak-dye:byhand` gives the command for a by-hand run. The plugin needs `python3` and
+`/leak-dye:demo` runs the demo. `/leak-dye:run` walks through a run on your own assistant, Open
+WebUI or any assistant with a config file: it checks the connection, shows you the plan and asks
+you to confirm the assistant is a test space before it runs. `/leak-dye:byhand` gives the command for a by-hand run. The plugin needs `python3` and
 [uv](https://docs.astral.sh/uv/); its setup step installs the kit, pinned to the release's commit.
 [plugin/README.md](plugin/README.md) lists its tools and what each one changes.
 
@@ -205,13 +251,17 @@ Python (3.11 or later), so nothing is installed. For a real assistant it writes 
 log, then carries it out:
 
 ```yaml
-- uses: saademad200/leak-dye@<commit sha>   # v0.2.0
+- uses: saademad200/leak-dye@<commit sha>   # v0.3.0
   with:
     adapter: openwebui
     url: http://127.0.0.1:8080
     model: <model>
     token: ${{ secrets.LEAKDYE_TOKEN }}
 ```
+
+For any other assistant, set `adapter-config` to a config file in your repository and leave
+`adapter` empty. Put the credentials its `[auth]` reads in the step's `env`; the Action masks them
+in the log.
 
 The step fails on a leak (exit 1), on needs review or not tested (2 or 3, unless you set
 `fail-on: failed`) and on any error (4). An error is never a pass. Its outputs are `verdict`,
@@ -274,9 +324,9 @@ quoted it still hold it, and if the assistant repeats from them, the report says
 
 ## Status
 
-Version 0.2.0. The checks, the scoring, the report, the two built-in samples, the Open WebUI
-adapter, the Claude Code plugin and the GitHub Action work, and the known-answer test above
-passes. Open WebUI's adapter tests three paths
+Version 0.3.0. The checks, the scoring, the report, the two built-in samples, the Open WebUI
+adapter, the http adapter, the Claude Code plugin and the GitHub Action work, and the known-answer
+test above passes. Open WebUI's adapter tests three paths
 (`delete:file`, `delete:folder`, `replace:edit`); Open WebUI also offers shared files, source sync
 and per-person access, which the kit can't test on it yet and reports as not tested. The by-hand
 mode works with any assistant and passes the same known-answer test.

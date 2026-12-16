@@ -8,6 +8,8 @@ choose **Report a vulnerability**. Please don't open a public issue for them.
 Problems worth reporting privately include:
 
 - a token appearing in a transcript, a report, the JSON or JUnit output, or the terminal;
+- a value an http config reads from the environment appearing in any of those, or being sent to
+  any address other than the one the config or `--url` names;
 - a run or `leakdye cleanup` deleting anything the run did not add;
 - text from an answer or a test document running as script when a report is opened;
 - the stand-in model server (`leakdye standin`) accepting connections from other machines when
@@ -38,6 +40,14 @@ knowledge bases and files before it starts and again after cleanup, and names an
 The token is read from `$LEAKDYE_TOKEN`. Any copy of it, even one the server quotes back, is
 replaced by `[token]` in the transcript, the report and the terminal. Use a token for a test
 account.
+
+The http adapter does what its config file says, within these limits. The file's `[auth]` reads
+credentials from environment variables, and each of their values is hidden like the token. A
+credential header outside `[auth]` is refused. Requests go only to the one address, and redirects to another host are not followed. Over
+plain `http://`, credentials go only to this machine or a private network unless you pass
+`--set allow_plain_http=yes`. Cleanup deletes only items whose names include the run's id, as the
+config's `match` reads them. A config can still name the wrong request, such as one that deletes
+more than a single document, so read a config before you run it, as you would a script.
 
 `leakdye standin` listens on 127.0.0.1 unless `--host` names another address, and it prints a
 warning when it does. It has no authentication: give it another address only on a network you

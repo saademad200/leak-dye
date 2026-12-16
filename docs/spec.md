@@ -214,13 +214,21 @@ step (`leakdye/adapters/base.py`):
 Adapters are found by name through the `leakdye.adapters` entry-point group. A separate package adds
 one without changing the kit, by pointing a name at a function `connect(target) -> adapter`. The
 target holds the address, the model, the token (from `$LEAKDYE_TOKEN`, never a flag or a file), the
-stand-in's log if the assistant uses it, and adapter settings given as `--set key=value`.
+stand-in's log if the assistant uses it, adapter settings given as `--set key=value`, and a
+config file given as `--config`, for adapters described by one.
+
+The `http` adapter is described entirely by such a file: the HTTP requests for each step, the
+values each reply hands to later requests, and where the answer and its sources are in a reply.
+[adapters/http.md](adapters/http.md) documents it. The file's `[auth]` reads credentials from
+environment variables. The transcript and the plan record the file's name and SHA-256 hash, not its
+contents.
 
 Commands for a real assistant:
 
 - `leakdye doctor <adapter> --url ... --model ...`: reaches the assistant, checks the token and the
-  model, lists the paths it can test, and warns about test spaces left by earlier runs. It changes
-  nothing.
+  model, lists the paths it can test, and warns about test spaces left by earlier runs. It adds no
+  documents. With the http adapter it may ask one test question, to show what the config reads
+  from a reply.
 - `leakdye plan <adapter> ...`: the run's plan, written to `leakdye-plan-<run id>.json` and
   printed: each test document and its figure, each step with its planned time, every question, the
   checks it cannot run, and what it removes at the end. It changes nothing. The plan comes from the
@@ -231,8 +239,8 @@ Commands for a real assistant:
 - `leakdye run <adapter> ...`: every check on the real clock, about 5 minutes. It asks for
   confirmation that the target is a test space (`--yes` in scripts) and records how it was
   confirmed in the transcript. `leakdye run --plan FILE` carries out a plan: the same run id, seed
-  and settings. It refuses a flag that contradicts the plan, a plan that has run already, and a
-  target that would now get a different run.
+  and settings. It refuses a flag that contradicts the plan, a plan that has run already, a config
+  file that has changed since the plan, and a target that would now get a different run.
 - `leakdye cleanup <adapter> <run id> ...`: removes what a run left behind.
 - `leakdye compare <A> <B>`: two transcripts side by side, each check marked fixed, better, worse,
   same, or not tested in both. Exit code 1 if anything got worse, else 0.
@@ -242,8 +250,7 @@ private network, a bare host name, a `.local`, `.internal`, `.lan` or `.test` na
 with a word such as staging, test, dev or qa in it. The check reads only the address, so it warns
 and never proves an address safe.
 
-v0.2 ships the two built-in samples, an Open WebUI adapter and a by-hand mode. An adapter driven
-by a settings file, for any assistant with an HTTP interface, is planned.
+v0.3 ships the two built-in samples, an Open WebUI adapter, the http adapter and a by-hand mode.
 
 ### By hand
 
@@ -283,7 +290,8 @@ The same checks run on the same schedule; a person does the document steps.
   not remove.
 - Tokens are read from environment variables. Any copy of the token, such as one a server quotes
   back in an error, is replaced by `[token]` in the transcript, and so in every report, result
-  file and step summary built from it, and on the terminal.
+  file and step summary built from it, and on the terminal. The same holds for every environment
+  variable an http config's `[auth]` reads.
 - At the end of a run the kit removes everything named after the run and nothing else. Where the
   adapter can list what the account sees, the run then checks that everything that was there before
   is still there, and names anything that is gone.

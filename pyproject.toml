@@ -1,6 +1,6 @@
 [project]
 name = "leak-dye"
-version = "0.2.0"
+version = "0.3.0"
 description = "A leak test for AI assistants: plant invented facts, delete or change them, check the answers."
 readme = "README.md"
 license = {text = "MIT"}

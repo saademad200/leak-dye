@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.3.0
+
+### Any assistant with an HTTP API
+
+- The `http` adapter tests an assistant described by a TOML config file: the requests that set up
+  a test space, add a document, delete or change it, ask a question and clean up, with values
+  taken from each reply for later requests. `docs/adapters/http.md` documents every key.
+- `examples/openwebui.toml` describes Open WebUI 0.11. With it, a run sends the same requests as
+  the built-in `openwebui` adapter.
+- `leakdye doctor http` checks the config before anything is sent, then the connection. Where it
+  can, it asks one test question and shows what the config read from the reply.
+- `doctor`, `plan`, `run` and `cleanup` take `--config`. A plan records the config's file name and
+  hash, and `run --plan` refuses a config that has changed since.
+
+### Credentials and limits
+
+- The config's `[auth]` reads credentials from environment variables. An `[auth]` header that
+  reads none, a credential header outside `[auth]` and an environment variable outside `[auth]` are
+  refused when the config loads. Every value read from the environment is replaced by `[token]` in
+  every output.
+- Requests go only to the one address, and a redirect to another host is not followed. Over plain
+  `http://`, credentials go only to this machine or a private network, unless you pass
+  `--set allow_plain_http=yes`.
+- Each request has a time limit and each reply a size limit, both set in the config. Going over
+  either is an error, never a pass.
+- Cleanup deletes only items whose names carry the run's id.
+
+### Plugin and Action
+
+- The plugin's `doctor`, `plan_run` and `cleanup` tools take `adapter_config`, a config file
+  inside the project folder.
+- The Action takes `adapter-config`. Credentials the config reads come from the step's `env` and
+  are masked in the log.
+
+### Other changes
+
+- The kit needs Python 3.11 or later (it needed 3.10), for the standard library's TOML reader. The
+  plugin's server still starts on Python 3.8.
+- The cleanup command that `run` prints after an incomplete cleanup now includes `--model`.
+
 ## 0.2.0
 
 ### Claude Code plugin

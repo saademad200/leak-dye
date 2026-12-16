@@ -1,6 +1,6 @@
 {
   "name": "leak-dye",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Test whether an AI assistant that answers from documents stops using a document once you delete or replace it.",
   "author": {
     "name": "Syed Saad Hasan Emad",
